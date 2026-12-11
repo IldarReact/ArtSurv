@@ -3,6 +3,7 @@
 import { Globe, User } from 'lucide-react'
 
 interface LobbySettingsProps {
+  canChangeCountry: boolean
   onOpenArchetypeModal: () => void
   onOpenCountryModal: () => void
   selectedArchetype: string | null
@@ -11,6 +12,7 @@ interface LobbySettingsProps {
 }
 
 export function LobbySettings({
+  canChangeCountry,
   onOpenArchetypeModal,
   onOpenCountryModal,
   selectedArchetype,
@@ -21,7 +23,8 @@ export function LobbySettings({
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       {/* Карточка выбора страны */}
       <button
-        className="bg-slate-900 rounded-xl p-6 border border-slate-800 cursor-pointer hover:border-slate-600 transition-colors group text-left w-full"
+        className="bg-slate-900 rounded-xl p-6 border border-slate-800 cursor-pointer hover:border-slate-600 transition-colors group text-left w-full disabled:cursor-not-allowed disabled:opacity-70"
+        disabled={!canChangeCountry}
         onClick={onOpenCountryModal}
         type="button"
       >

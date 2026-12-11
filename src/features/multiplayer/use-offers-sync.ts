@@ -156,6 +156,9 @@ export function useOffersSync() {
         case 'BUSINESS_CHANGE_REJECTED':
         case 'BUSINESS_UPDATED':
         case 'JOB_OFFER_ACCEPTED':
+        case 'PLAYER_TURN_SUBMITTED':
+        case 'PLAYER_TURN_CANCELLED':
+        case 'ROOM_TURN_COMMITTED':
           // These events are handled elsewhere or don't require specific syncing here
           break
       }

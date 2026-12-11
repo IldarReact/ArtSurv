@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import { getCharactersForCountry } from '@/core/lib/data-loaders/characters-loader'
 import {
@@ -13,7 +13,10 @@ import {
   initMultiplayer,
   setPlayerReady,
   setFinalScore,
+  setSelectedCountry as setRoomCountry,
 } from '@/core/lib/multiplayer'
+import { isRoomCreator } from '@/core/lib/multiplayer/room-identity'
+import { resetRoomTurnSync } from '@/core/model/multiplayer-sync'
 import { useGameStore } from '@/core/model/store'
 import type { CountryEconomy } from '@/core/types'
 import { CharacterSelectUI } from '@/src/features/setup/components/character-select'
@@ -35,6 +38,7 @@ export function MultiplayerLobby() {
   const [selectedArchetype, setSelectedArchetypeLocal] = useState<string | null>(null)
   const [selectedCountry, setSelectedCountry] = useState<string>('us')
   const [isReady, setIsReady] = useState(false)
+  const observedHostCountry = useRef('us')
 
   const roomId = React.useMemo(() => {
     if (typeof window === 'undefined') return ''
@@ -53,14 +57,23 @@ export function MultiplayerLobby() {
       return
     }
 
-    const isStoredHost =
-      typeof window !== 'undefined' &&
-      window.sessionStorage.getItem(`life_sim_host_${roomId}`) === 'true'
-    initMultiplayer(roomId, isStoredHost)
+    initMultiplayer(roomId, isRoomCreator(roomId))
 
     const updatePlayerHost = () => {
       const currentPlayers = getOnlinePlayers()
       setPlayers(currentPlayers)
+
+      const hostCountryId = currentPlayers.find((player) => player.isHost)?.selectedCountryId
+      if (!isHost() && hostCountryId) {
+        if (observedHostCountry.current !== hostCountryId) {
+          setSelectedArchetypeLocal(null)
+          setSelectedArchetype(null)
+          setIsReady(false)
+          setPlayerReady(false)
+        }
+        observedHostCountry.current = hostCountryId
+        setSelectedCountry(hostCountryId)
+      }
     }
 
     const interval = setInterval(updatePlayerHost, 6000)
@@ -70,10 +83,11 @@ export function MultiplayerLobby() {
       if (isHost()) return
 
       const myPlayer = getOnlinePlayers().find((p) => p.isLocal)
+      const hostCountryId = getOnlinePlayers().find((p) => p.isHost)?.selectedCountryId
       if (myPlayer?.selectedArchetype) {
         setFinalScore(null)
-        initializeGame(selectedCountry, myPlayer.selectedArchetype)
-        router.push('/')
+        initializeGame(hostCountryId ?? selectedCountry, myPlayer.selectedArchetype)
+        router.push(`/?room=${encodeURIComponent(roomId)}`)
       }
     })
 
@@ -91,6 +105,19 @@ export function MultiplayerLobby() {
 
   const handleCountrySelect = (countryId: string) => {
     setSelectedCountry(countryId)
+    if (isHost()) {
+      setRoomCountry(countryId)
+      if (
+        !getCharactersForCountry(countryId).some(
+          (character) => character.archetype === selectedArchetype,
+        )
+      ) {
+        setSelectedArchetypeLocal(null)
+        setSelectedArchetype(null)
+        setIsReady(false)
+        setPlayerReady(false)
+      }
+    }
     setIsCountryModalOpen(false)
   }
 
@@ -101,7 +128,15 @@ export function MultiplayerLobby() {
   }
 
   const handleStartGame = () => {
-    const allReady = players.every((p) => p.isReady && p.selectedArchetype)
+    const availableArchetypes = new Set(characters.map((character) => character.archetype))
+    const allReady =
+      players.length > 0 &&
+      players.every(
+        (player) =>
+          player.isReady &&
+          player.selectedArchetype !== null &&
+          availableArchetypes.has(player.selectedArchetype),
+      )
     if (!allReady) {
       if (typeof window !== 'undefined') {
         window.alert("Не все готовы! Все игроки должны выбрать персонажа и нажать 'Готов'.")
@@ -109,13 +144,14 @@ export function MultiplayerLobby() {
       return
     }
 
-    startGame()
+    resetRoomTurnSync()
+    startGame(selectedCountry)
 
     const myPlayer = players.find((p) => p.isLocal)
     if (myPlayer?.selectedArchetype) {
       setFinalScore(null)
       initializeGame(selectedCountry, myPlayer.selectedArchetype)
-      router.push('/')
+      router.push(`/?room=${encodeURIComponent(roomId)}`)
     }
   }
 
@@ -126,8 +162,16 @@ export function MultiplayerLobby() {
     }
   }
 
+  const availableArchetypes = new Set(characters.map((character) => character.archetype))
   const canStart =
-    isHost() && players.every((p) => p.isReady && p.selectedArchetype) && players.length > 0
+    isHost() &&
+    players.length > 0 &&
+    players.every(
+      (player) =>
+        player.isReady &&
+        player.selectedArchetype !== null &&
+        availableArchetypes.has(player.selectedArchetype),
+    )
   const canReady = selectedArchetype !== null
 
   const selectedCountryName =
@@ -178,6 +222,7 @@ export function MultiplayerLobby() {
 
           <div className="lg:col-span-2 space-y-6">
             <LobbySettings
+              canChangeCountry={isHost()}
               onOpenArchetypeModal={() => {
                 setIsArchetypeModalOpen(true)
               }}

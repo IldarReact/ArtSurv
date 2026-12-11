@@ -2,6 +2,7 @@
 
 import { User, Users } from 'lucide-react'
 
+import { markRoomCreator } from '@/core/lib/multiplayer/room-identity'
 import { useGameStore } from '@/core/model/store'
 import { Button } from '@/shared/components/button'
 
@@ -10,6 +11,7 @@ export function MainMenu() {
 
   const handleCreateLobby = () => {
     const roomId = Math.random().toString(36).slice(2, 10)
+    markRoomCreator(roomId)
     window.location.href = `/lobby?room=${roomId}`
   }
 

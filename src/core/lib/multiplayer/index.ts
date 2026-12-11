@@ -1,17 +1,18 @@
 // core/lib/multiplayer/index.ts
 import { createClient, type JsonObject, type Room } from '@liveblocks/client'
 
-import type { GameEvent } from '@/core/types/events.types'
-
-import type { OnlinePlayer as Player } from './multiplayer.types'
+import type { MultiplayerEvent, OnlinePlayer as Player } from './multiplayer.types'
+import { isRoomCreator } from './room-identity'
 
 interface Presence extends JsonObject {
   color: string
   finalScore: number | null
+  gameFinished: boolean
   gameStarted: boolean
   isHost: boolean
   isReady: boolean
   name: string
+  selectedCountryId: string
   selectedArchetype: string | null
   turnReady: boolean
 }
@@ -25,12 +26,14 @@ type RoomInstance = Room<
   Presence,
   JsonObject,
   JsonObject,
-  GameEvent,
+  MultiplayerEvent,
   Record<string, string | number | boolean | undefined>
 >
 
 let client: ReturnType<typeof createClient> | null = null
 let roomInstance: RoomInstance | null = null
+let activeRoomId: string | null = null
+let leaveRoom: (() => void) | null = null
 
 function getClient() {
   if (!client) {
@@ -48,14 +51,27 @@ function getClient() {
   return client
 }
 
-export function initMultiplayer(inputRoomId?: string, isCreator = false): string {
+export function initMultiplayer(inputRoomId?: string, isCreator?: boolean): string {
   const id = inputRoomId ?? Math.random().toString(RADIX_36).slice(ID_SLICE_START, ID_SLICE_END)
+  const creator = isCreator ?? isRoomCreator(id)
 
   if (typeof window !== 'undefined') {
     const url = new URL(window.location.href)
     url.searchParams.set('room', id)
     window.history.replaceState({}, '', url.toString())
   }
+
+  if (roomInstance && activeRoomId === id) {
+    if (creator && !isHost()) {
+      roomInstance.updatePresence({ isHost: true })
+    }
+    return id
+  }
+
+  leaveRoom?.()
+  roomInstance = null
+  activeRoomId = null
+  leaveRoom = null
 
   const HSL_MAX_HUE = 360
   const randomColor = `hsl(${String(Math.random() * HSL_MAX_HUE)}, 70%, 60%)`
@@ -67,25 +83,41 @@ export function initMultiplayer(inputRoomId?: string, isCreator = false): string
     return id
   }
 
-  const { room } = clientInstance.enterRoom<Presence, JsonObject, JsonObject, GameEvent>(id, {
+  const { leave, room } = clientInstance.enterRoom<
+    Presence,
+    JsonObject,
+    MultiplayerEvent,
+    Record<string, string | number | boolean | undefined>
+  >(id, {
     initialPresence: {
       color: randomColor,
       finalScore: null,
+      gameFinished: false,
       gameStarted: false,
-      isHost: isCreator,
+      isHost: creator,
       isReady: false,
       name: randomName,
       selectedArchetype: null,
+      selectedCountryId: 'us',
       turnReady: false,
     },
   })
 
   roomInstance = room as unknown as RoomInstance
+  activeRoomId = id
+  leaveRoom = leave
 
   return id
 }
 
 export const isMultiplayerActive = () => !!roomInstance
+
+export function isMultiplayerRoom(): boolean {
+  if (roomInstance) return true
+  if (typeof window === 'undefined') return false
+
+  return new URLSearchParams(window.location.search).has('room')
+}
 
 export const isHost = (): boolean => {
   if (!roomInstance) return false
@@ -109,12 +141,14 @@ export function getOnlinePlayers(): Player[] {
     clientId: String(other.connectionId),
     color: other.presence.color,
     finalScore: other.presence.finalScore ?? null,
+    gameFinished: other.presence.gameFinished,
     gameStarted: other.presence.gameStarted,
     isHost: other.presence.isHost,
     isLocal: false,
     isReady: other.presence.isReady,
     name: other.presence.name,
     selectedArchetype: other.presence.selectedArchetype,
+    selectedCountryId: other.presence.selectedCountryId,
     turnReady: other.presence.turnReady,
   }))
 
@@ -123,12 +157,14 @@ export function getOnlinePlayers(): Player[] {
       clientId: String(self.connectionId),
       color: self.presence.color,
       finalScore: self.presence.finalScore ?? null,
+      gameFinished: self.presence.gameFinished,
       gameStarted: self.presence.gameStarted,
       isHost: self.presence.isHost,
       isLocal: true,
       isReady: self.presence.isReady,
       name: self.presence.name,
       selectedArchetype: self.presence.selectedArchetype,
+      selectedCountryId: self.presence.selectedCountryId,
       turnReady: self.presence.turnReady,
     })
   }
@@ -159,6 +195,11 @@ export function setPlayerReady(ready: boolean) {
   roomInstance.updatePresence({ isReady: ready })
 }
 
+export function setPlayerGameFinished(gameFinished: boolean) {
+  if (!roomInstance) return
+  roomInstance.updatePresence({ gameFinished })
+}
+
 export function setTurnReady(ready: boolean) {
   if (!roomInstance) return
   roomInstance.updatePresence({ turnReady: ready })
@@ -169,13 +210,22 @@ export function setSelectedArchetype(archetype: string | null) {
   roomInstance.updatePresence({ selectedArchetype: archetype })
 }
 
-export function startGame() {
+export function setSelectedCountry(countryId: string) {
+  if (!roomInstance || !isHost()) return
+  roomInstance.updatePresence({ selectedCountryId: countryId })
+}
+
+export function startGame(countryId: string) {
   if (!roomInstance) return
   if (!isHost()) {
     // console.warn('Only host can start the game')
     return
   }
-  roomInstance.updatePresence({ gameStarted: true })
+  roomInstance.updatePresence({
+    gameFinished: false,
+    gameStarted: true,
+    selectedCountryId: countryId,
+  })
 }
 
 function subscribeToPlayersReady(
@@ -190,10 +240,11 @@ function subscribeToPlayersReady(
 
   const handler = () => {
     const players = getOnlinePlayers()
-    const readyCount = players.filter((p) => p[readyField]).length
-    const totalPlayers = players.length
-    const MIN_PLAYERS_FOR_READY = 1
-    const allReady = totalPlayers > MIN_PLAYERS_FOR_READY && readyCount === totalPlayers
+    const activePlayers =
+      readyField === 'turnReady' ? players.filter((player) => !player.gameFinished) : players
+    const readyCount = activePlayers.filter((p) => p[readyField]).length
+    const totalPlayers = activePlayers.length
+    const allReady = totalPlayers > 0 && readyCount === totalPlayers
 
     callback(readyCount, totalPlayers, allReady)
   }
@@ -262,17 +313,17 @@ export function triggerTurnAdvance() {
   // Не используем
 }
 
-export function broadcastEvent(event: GameEvent) {
+export function broadcastEvent(event: MultiplayerEvent) {
   if (!roomInstance) return
   roomInstance.broadcastEvent(event)
 }
 
-export function subscribeToEvents(callback: (event: GameEvent) => void): () => void {
+export function subscribeToEvents(callback: (event: MultiplayerEvent) => void): () => void {
   if (!roomInstance)
     return () => {
       /* no-op */
     }
-  return roomInstance.subscribe('event', ({ event }: { event: GameEvent }) => {
+  return roomInstance.subscribe('event', ({ event }: { event: MultiplayerEvent }) => {
     callback(event)
   })
 }

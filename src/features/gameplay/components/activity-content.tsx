@@ -5,9 +5,10 @@ import React, { useEffect, useState } from 'react'
 
 import {
   isMultiplayerActive,
+  isMultiplayerRoom,
   subscribeToTurnReadyStatus,
-  setTurnReady,
 } from '@/core/lib/multiplayer'
+import { setRoomTurnReady } from '@/core/model/multiplayer-sync'
 import { useGameStore } from '@/core/model/store'
 import type { ActivityType } from '@/core/types'
 import { Button } from '@/shared/components/button'
@@ -46,10 +47,12 @@ export function ActivityContent(): React.JSX.Element | null {
   const isProcessingTurn = useGameStore((state) => state.isProcessingTurn)
   const nextTurn = useGameStore((state) => state.nextTurn)
   const player = useGameStore((state) => state.player)
+  const pushNotification = useGameStore((state) => state.pushNotification)
+  const turn = useGameStore((state) => state.turn)
 
   // Multiplayer state
   const [turnReadyStats, setTurnReadyStats] = useState({ allReady: false, ready: 0, total: 1 })
-  const [localTurnReady, setLocalTurnReady] = useState(false)
+  const [readyTurn, setReadyTurn] = useState<number | null>(null)
 
   // Подписка на статус готовности к ходу
   useEffect(() => {
@@ -57,42 +60,37 @@ export function ActivityContent(): React.JSX.Element | null {
 
     const unsubscribe = subscribeToTurnReadyStatus((ready, total, allReady) => {
       setTurnReadyStats({ allReady, ready, total })
-
-      // Если все готовы - переходим ход
-      if (allReady && localTurnReady) {
-        // Сбрасываем статусы
-        setTurnReady(false)
-        setLocalTurnReady(false)
-
-        // Переходим ход
-        nextTurn()
-      }
     })
 
     return () => {
       unsubscribe()
     }
-  }, [localTurnReady, nextTurn])
+  }, [])
 
   if (gameStatus !== 'playing' || !player) return null
 
   const currentActivity = activeActivity ?? 'family'
 
   const handleTurnClick = () => {
-    const isMultiplayer = isMultiplayerActive()
+    const isMultiplayer = isMultiplayerRoom()
 
-    if (isMultiplayer && turnReadyStats.total > 1) {
-      // Мультиплеер: переключаем статус готовности
-      const newReadyState = !localTurnReady
-      setLocalTurnReady(newReadyState)
-      setTurnReady(newReadyState)
+    if (isMultiplayer) {
+      const newReadyState = readyTurn !== turn
+      const submitted = setRoomTurnReady(newReadyState)
+      setReadyTurn(submitted ? (newReadyState ? turn : null) : readyTurn)
+      if (!submitted) {
+        pushNotification({
+          message: 'Не удалось отправить ход: нет активного онлайн-соединения.',
+          title: 'Нет связи с комнатой',
+          type: 'error',
+        })
+      }
     } else {
-      // Одиночная игра: сразу переходим ход
       nextTurn()
     }
   }
 
-  const isWaiting = isMultiplayerActive() && turnReadyStats.total > 1 && localTurnReady
+  const isWaiting = isMultiplayerRoom() && readyTurn === turn
 
   return (
     <div className="relative min-h-screen pt-24">
@@ -103,6 +101,10 @@ export function ActivityContent(): React.JSX.Element | null {
           zIndex: 0,
         }}
       />
+
+      {isWaiting && (
+        <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/10 backdrop-blur-[1px]" />
+      )}
 
       <div className="relative z-10 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto pb-24 sm:pb-32">
         {currentActivity === 'shop' && <ShopActivity />}
