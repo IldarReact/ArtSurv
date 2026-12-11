@@ -23,6 +23,7 @@ import { createSharedBusinessSlice } from './slices/activities/work/business/sha
 import { createFreelanceSlice } from './slices/activities/work/freelance-slice'
 import { createIdeaSlice } from './slices/activities/work/idea-slice'
 import { createJobSlice } from './slices/activities/work/job-slice'
+import { createDealSlice } from './slices/deals-slice'
 import { createGameSlice } from './slices/game-slice'
 import { createMarketSlice } from './slices/market-slice'
 import { createNotificationSlice } from './slices/notification-slice'
@@ -85,6 +86,7 @@ export const useGameStore = create<GameStore>()(
         ...createInvestmentSlice(...a),
         ...createRelocationSlice(...a),
         ...createGameOffersSlice(...a),
+        ...createDealSlice(...a),
         ...createPartnershipBusinessSlice(...a),
       }),
       {

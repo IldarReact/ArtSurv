@@ -38,6 +38,7 @@ describe('Jobs Processor', () => {
   } as unknown as EconomicCycle
 
   it('should increase skill progress and level up', () => {
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.9)
     const skills = [{ ...mockSkill, progress: 90 }] as Skill[]
     const jobs = [mockJob]
 
@@ -46,6 +47,7 @@ describe('Jobs Processor', () => {
     expect(result.updatedSkills[0].level).toBe(2)
     expect(result.updatedSkills[0].progress).toBe(0)
     expect(result.notifications.some((n) => n.title === 'Рост навыка')).toBe(true)
+    randomSpy.mockRestore()
   })
 
   it('should handle salary increase chance', () => {
@@ -64,6 +66,21 @@ describe('Jobs Processor', () => {
     expect(result.updatedJobs[0].salary).toBeGreaterThan(3000)
     expect(result.notifications.some((n) => n.title === 'Повышение зарплаты! 💰')).toBe(true)
 
+    randomSpy.mockRestore()
+  })
+
+  it('should keep a deal salary fixed until the contract is changed', () => {
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const skills = [{ ...mockSkill, level: 3 as SkillLevel }] as Skill[]
+    const jobs = [{ ...mockJob, dealId: 'deal-1' }]
+
+    const result = processJobs(jobs, [], skills, 1, 2025, cycle)
+
+    expect(result.updatedJobs).toHaveLength(1)
+    expect(result.updatedJobs[0].salary).toBe(mockJob.salary)
+    expect(
+      result.notifications.some((notification) => notification.title === 'Повышение зарплаты! 💰'),
+    ).toBe(false)
     randomSpy.mockRestore()
   })
 

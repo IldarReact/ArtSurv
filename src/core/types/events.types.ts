@@ -7,6 +7,7 @@ import type {
   Employee,
   EmployeeRole,
 } from './business.types'
+import type { PlayerDeal } from './deal.types'
 import type { GameOffer } from './game-offers.types'
 
 export type GameEventType =
@@ -21,7 +22,12 @@ export type GameEventType =
   | 'BUSINESS_CHANGE_APPROVED'
   | 'BUSINESS_CHANGE_REJECTED'
   | 'BUSINESS_UPDATED'
-
+  | 'DEAL_PROPOSED'
+  | 'DEAL_ACCEPTANCE_REQUESTED'
+  | 'DEAL_COMMITTED'
+  | 'DEAL_REJECTED'
+  | 'DEAL_CANCELLED'
+  | 'DEAL_FAILED'
 export interface BaseGameEvent {
   fromPlayerId?: string
   timestamp?: number
@@ -150,6 +156,70 @@ export interface BusinessUpdatedEvent extends BaseGameEvent {
   type: 'BUSINESS_UPDATED'
 }
 
+export interface DealProposedEvent extends BaseGameEvent {
+  payload: {
+    deal: PlayerDeal
+  }
+  type: 'DEAL_PROPOSED'
+}
+
+export interface DealAcceptanceRequestedEvent extends BaseGameEvent {
+  payload: {
+    dealId: string
+    initiatorConnectionId: string
+    recipientConnectionId: string
+    recipientPlayerId: string
+  }
+  type: 'DEAL_ACCEPTANCE_REQUESTED'
+}
+
+export interface DealCommittedEvent extends BaseGameEvent {
+  payload: {
+    dealId: string
+    initiatorConnectionId: string
+    recipientConnectionId: string
+    recipientPlayerId: string
+  }
+  type: 'DEAL_COMMITTED'
+}
+
+export interface DealRejectedEvent extends BaseGameEvent {
+  payload: {
+    dealId: string
+    initiatorConnectionId: string
+    recipientConnectionId: string
+  }
+  type: 'DEAL_REJECTED'
+}
+
+export interface DealCancelledEvent extends BaseGameEvent {
+  payload: {
+    actorConnectionId: string
+    dealId: string
+    initiatorConnectionId: string
+    recipientConnectionId: string
+  }
+  type: 'DEAL_CANCELLED'
+}
+
+export interface DealFailedEvent extends BaseGameEvent {
+  payload: {
+    dealId: string
+    initiatorConnectionId: string
+    recipientConnectionId: string
+    reason: string
+  }
+  type: 'DEAL_FAILED'
+}
+
+export type DealEvent =
+  | DealProposedEvent
+  | DealAcceptanceRequestedEvent
+  | DealCommittedEvent
+  | DealRejectedEvent
+  | DealCancelledEvent
+  | DealFailedEvent
+
 export type GameEvent =
   | PartnershipAcceptedEvent
   | PartnershipUpdatedEvent
@@ -162,3 +232,4 @@ export type GameEvent =
   | BusinessChangeRejectedEvent
   | BusinessUpdatedEvent
   | JobOfferAcceptedEvent
+  | DealEvent

@@ -190,6 +190,20 @@ export function subscribeToFinalScoreChanges(callback: () => void): () => void {
   return roomInstance.subscribe('others', callback)
 }
 
+export function subscribeToPresenceChanges(callback: () => void): () => void {
+  if (!roomInstance)
+    return () => {
+      // no-op when multiplayer is disabled
+    }
+
+  const unsubscribeOthers = roomInstance.subscribe('others', callback)
+  const unsubscribeSelf = roomInstance.subscribe('my-presence', callback)
+  return () => {
+    unsubscribeOthers()
+    unsubscribeSelf()
+  }
+}
+
 export function setPlayerReady(ready: boolean) {
   if (!roomInstance) return
   roomInstance.updatePresence({ isReady: ready })

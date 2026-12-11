@@ -9,9 +9,11 @@ export interface JobRequirements {
 }
 
 export interface Job {
+  businessId?: string
   category?: string
   company: string
   cost: StatEffect
+  dealId?: string
   description?: string
   id: string
   imageUrl: string

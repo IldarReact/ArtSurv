@@ -31,6 +31,16 @@ export type { RiskLevel, IdeaStage, BusinessIdea, IdeaTemplate } from './idea.ty
 
 // Game offers
 export type { GameOffer, JobOffer, PartnershipOffer, ShareSaleOffer } from './game-offers.types'
+export type {
+  BusinessShareDealTerm,
+  DealSide,
+  DealStatus,
+  DealTerm,
+  EmploymentDealTerm,
+  HousingRentalDealTerm,
+  MoneyDealTerm,
+  PlayerDeal,
+} from './deal.types'
 
 // Market types
 export type { GlobalMarketCondition, MarketEvent } from './market.types'

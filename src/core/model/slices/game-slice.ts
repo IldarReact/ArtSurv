@@ -34,6 +34,7 @@ export const createGameSlice: GameStateCreator<GameSlice> = (set, get) => ({
     set(
       {
         countries: WORLD_COUNTRIES,
+        deals: [],
         gameStatus: 'playing',
         history: [],
         lifeEvents: [],
@@ -51,6 +52,7 @@ export const createGameSlice: GameStateCreator<GameSlice> = (set, get) => ({
   isProcessingTurn: false,
 
   nextTurn: () => {
+    get().expireDeals(get().turn + 1)
     processTurn(get, set)
   },
 
@@ -69,6 +71,7 @@ export const createGameSlice: GameStateCreator<GameSlice> = (set, get) => ({
     set({
       activeActivity: null,
       countries: WORLD_COUNTRIES,
+      deals: [],
       endReason: null,
       gameStatus: 'menu',
       globalEvents: [],

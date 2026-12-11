@@ -90,7 +90,7 @@ function updateSkillAndSalary(
   }
 
   // Salary increase chance if skill is high or improved
-  if (updatedSkill.level > reqLevel && Math.random() < SALARY_INCREASE_CHANCE) {
+  if (!job.dealId && updatedSkill.level > reqLevel && Math.random() < SALARY_INCREASE_CHANCE) {
     const increase = Math.round(job.salary * SALARY_INCREASE_PERCENT)
     job.salary += increase
     notifications.push({
@@ -190,7 +190,7 @@ export function processJobs(
   for (const job of jobs) {
     let isFired = false
 
-    if (cycle) {
+    if (cycle && !job.dealId) {
       const risk = calculateFiringRisk(job, cycle, currentTurn, updatedSkills)
 
       if (Math.random() < risk) {

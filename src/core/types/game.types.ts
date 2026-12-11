@@ -1,4 +1,5 @@
 import type { Business } from './business.types'
+import type { PlayerDeal } from './deal.types'
 import type { CountryEconomy, GlobalEvent } from './economy.types'
 import type { Asset, Debt, QuarterlyReport } from './finance.types'
 import type { ActiveFreelanceGig, FreelanceApplication } from './freelance.types'
@@ -106,6 +107,7 @@ export type ActivityType =
 export interface GameState {
   activeActivity: ActivityType | null
   countries: Record<string, CountryEconomy>
+  deals: PlayerDeal[]
   endReason: GameOverReason | null
   gameStatus: GameStatus
   globalEvents: GlobalEvent[]

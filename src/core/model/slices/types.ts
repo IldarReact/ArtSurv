@@ -21,9 +21,11 @@ export * from './types/offers.types'
 export * from './types/misc.types'
 export * from './types/investment.types'
 export * from './types/relocation.types'
+export * from './types/deals.types'
 
 import type { BankSlice } from './types/bank.types'
 import type { BusinessSlice, PricingProductionSlice } from './types/business.types'
+import type { DealSlice } from './types/deals.types'
 import type { EducationSlice } from './types/education.types'
 import type { FamilySlice } from './types/family.types'
 import type { FreelanceSlice } from './types/freelance.types'
@@ -59,6 +61,7 @@ export type GameStore = GameSlice &
   InvestmentSlice &
   RelocationSlice &
   GameOffersSlice &
+  DealSlice &
   PartnershipBusinessSlice & {
     countries: GameState['countries']
     globalEvents: GameState['globalEvents']

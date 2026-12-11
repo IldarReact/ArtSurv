@@ -13,6 +13,7 @@ import {
   BusinessIdeaSchema,
   BusinessRoleConfigSchema,
 } from './business.schema'
+import { PlayerDealSchema } from './deal.schema'
 import { CountryEconomySchema, GlobalEventSchema } from './economy.schema'
 import {
   BuffSchema,
@@ -196,9 +197,11 @@ export const JobRequirementsSchema = z
 
 export const JobSchema = z
   .object({
+    businessId: z.string().optional(),
     category: z.string().optional(),
     company: z.string(),
     cost: StatEffectSchema,
+    dealId: z.string().optional(),
     description: z.string().optional(),
     id: z.string(),
     imageUrl: z.string(),
@@ -429,6 +432,7 @@ export const GameStateSchema = z
   .object({
     activeActivity: z.string().nullable(),
     countries: z.record(z.string(), CountryEconomySchema),
+    deals: z.array(PlayerDealSchema).default([]),
     endReason: z
       .enum(['COMPLETED', 'DEATH', 'MENTAL_BREAKDOWN', 'DEGRADATION', 'DEPRESSION', 'BANKRUPTCY'])
       .nullable(),

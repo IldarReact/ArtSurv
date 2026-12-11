@@ -11,6 +11,8 @@ import {
   subscribeToTurnReadyStatus,
 } from '@/core/lib/multiplayer'
 import { useGameStore } from '@/core/model/store'
+import { DealCenter } from '@/features/deals/deal-center'
+import { useDealSync } from '@/features/deals/use-deal-sync'
 import { Button } from '@/shared/components/button'
 import { TurnLockedModal } from '@/src/features/multiplayer/turn-locked-modal'
 import { TurnSyncModal } from '@/src/features/multiplayer/turn-sync-modal'
@@ -42,6 +44,7 @@ export function GameplayLayout() {
 
   // Синхронизация офферов
   useOffersSync()
+  useDealSync()
 
   // Подписка на готовность всех игроков
   const handleAllPlayersReady = useCallback(() => {
@@ -195,6 +198,7 @@ export function GameplayLayout() {
 
       {/* Список входящих предложений */}
       <OffersList />
+      <DealCenter />
     </>
   )
 }
