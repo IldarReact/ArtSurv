@@ -1,5 +1,5 @@
-import { canPlayerTakeRole } from '@/core/lib/business'
-import type { EmployeeCandidate, Player, EmployeeStars } from '@/core/types'
+import { canPlayerTakeRole, getRoleConfig } from '@/core/lib/business'
+import type { EmployeeCandidate, Player, EmployeeStars, Skill } from '@/core/types'
 
 import { SKILL_STAR_DIVISOR, MONTHS_PER_QUARTER } from '../../shared-constants'
 
@@ -19,16 +19,24 @@ export function calculateKPIBonus(salary: number, kpiPercent: number): number {
   return Math.round(salary * (kpiPercent / 100))
 }
 
+export function getPlayerRoleStars(
+  skills: Skill[],
+  role: EmployeeCandidate['role'],
+): EmployeeStars {
+  const skillName = getRoleConfig(role)?.skillGrowth?.name
+  return skills.find((skill) => skill.name === skillName)?.level ?? 0
+}
+
 export function createPlayerCandidate(
   playerData: { clientId: string; name: string; isLocal?: boolean },
   defaultRole: EmployeeCandidate['role'],
   customSalary: number,
-  localPlayerStats?: Player, // Используем тип Player
+  localPlayerStats?: Pick<Player, 'personal'>,
 ): EmployeeCandidate {
   // Если это локальный игрок, используем его реальные данные
   if (playerData.isLocal && localPlayerStats) {
     const skills = localPlayerStats.personal.skills
-    const stars = skills.length > 0 ? Math.max(1, ...skills.map((s) => s.level)) : 1
+    const stars = getPlayerRoleStars(skills, defaultRole)
 
     return {
       experience: 24, // Можно тоже вычислять, если есть данные
@@ -42,7 +50,7 @@ export function createPlayerCandidate(
         efficiency: 100,
         ...Object.fromEntries(skills.map((s) => [s.id, s.level])),
       },
-      stars: stars as EmployeeStars,
+      stars,
     }
   }
 

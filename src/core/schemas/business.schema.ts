@@ -11,6 +11,11 @@ export const EmployeeRoleSchema = z.enum([
   'worker',
   'lawyer',
   'hr',
+  'cook',
+  'warehouse',
+  'cleaner',
+  'ad_manager',
+  'content_creator',
 ])
 
 export const EmployeeSkillsSchema = z
@@ -21,8 +26,30 @@ export const EmployeeSkillsSchema = z
   })
   .strict()
 
+export const EmployeeAssessmentSchema = z
+  .object({
+    confidence: z.enum(['low', 'medium', 'high']),
+    estimatedEfficiency: z.number().finite().min(0).max(100),
+    estimatedStars: SkillLevelSchema,
+    observerSkillLevel: SkillLevelSchema,
+    precision: z.enum(['low', 'medium', 'high']),
+  })
+  .strict()
+
+export const BusinessEmployeePublicDataSchema = z
+  .object({
+    assessment: EmployeeAssessmentSchema.optional(),
+    avatar: z.string().optional(),
+    id: z.string().min(1),
+    name: z.string(),
+    role: EmployeeRoleSchema,
+    salary: z.number().finite().min(0),
+  })
+  .strict()
+
 export const EmployeeSchema = z
   .object({
+    assessment: EmployeeAssessmentSchema.optional(),
     avatar: z.string().optional(),
     effortPercent: z.number().finite().min(0).max(100).optional(),
     experience: z.number().int().min(0),
@@ -74,9 +101,39 @@ export const BusinessEventSchema = z
       }),
     ),
     id: z.string(),
+    quality: z.lazy(() => BusinessQualitySchema).optional(),
     title: z.string(),
     turn: z.number().int().min(0),
     type: z.enum(['positive', 'negative']),
+  })
+  .strict()
+
+export const BusinessQualitySchema = z
+  .object({
+    code: z.enum([
+      'clean_premises',
+      'legal_case',
+      'signature_dish',
+      'stock_discrepancy',
+      'supplier_discount',
+      'team_cohesion',
+      'viral_campaign',
+    ]),
+    description: z.string(),
+    effects: z
+      .object({
+        efficiency: z.number().optional(),
+        expenseReduction: z.number().optional(),
+        reputation: z.number().optional(),
+        salesBonus: z.number().optional(),
+      })
+      .strict(),
+    id: z.string(),
+    kind: z.enum(['buff', 'debuff']),
+    penaltyOnExpiry: z.number().finite().min(0).optional(),
+    remainingQuarters: z.number().int().min(1),
+    requiredRole: EmployeeRoleSchema.optional(),
+    title: z.string(),
   })
   .strict()
 
@@ -98,9 +155,13 @@ export const BusinessGoalSchema = z.object({
 
 export const BusinessSchema = z
   .object({
+    arrears: z.number().finite().min(0).optional(),
     autoPurchaseAmount: z.number().finite().min(0),
     branches: z.array(z.string()).optional(),
     businessGoals: z.array(BusinessGoalSchema),
+    businessQualities: z.array(BusinessQualitySchema).optional(),
+    closedAtTurn: z.number().int().min(0).optional(),
+    closureReason: z.enum(['tax-default']).optional(),
     createdAt: z.number().int().min(0),
     creationCost: StatEffectSchema,
     currentValue: z.number().finite().min(0),
@@ -127,6 +188,13 @@ export const BusinessSchema = z
     lastQuarterlyUpdate: z.number().int().min(0),
     lastQuarterSummary: z
       .object({
+        accruedTaxes: z.number().finite().min(0).optional(),
+        arrearsAdded: z.number().finite().min(0).optional(),
+        arrearsAfter: z.number().finite().min(0).optional(),
+        arrearsPaid: z.number().finite().min(0).optional(),
+        cashBalanceAfter: z.number().finite().min(0).optional(),
+        cashBalanceBefore: z.number().finite().min(0).optional(),
+        closedForTaxDefault: z.boolean().optional(),
         efficiencyChange: z.number().optional(),
         expenses: z.number().finite(),
         expensesBreakdown: z
@@ -140,6 +208,7 @@ export const BusinessSchema = z
           })
           .optional(),
         netProfit: z.number().finite(),
+        playerSalaryPaid: z.number().finite().min(0).optional(),
         priceUsed: z.number().finite(),
         profitDistribution: z
           .array(
@@ -154,6 +223,7 @@ export const BusinessSchema = z
         salesIncome: z.number().finite(),
         sold: z.number().finite(),
         taxes: z.number().finite(),
+        unpaidTax: z.number().finite().min(0).optional(),
       })
       .optional(),
     lastRoleEnergyCost: z.number().finite().optional(),
@@ -204,6 +274,7 @@ export const BusinessSchema = z
       operationalRole: EmployeeRoleSchema.nullable(),
     }),
     playerShare: z.number().finite().optional(),
+    playerWorkIntensity: z.enum(['light', 'balanced', 'hard']).optional(),
     price: z.number().finite().min(0),
     proposals: z.array(BusinessProposalSchema),
     quantity: z.number().finite().min(0),
@@ -211,7 +282,8 @@ export const BusinessSchema = z
     quarterlyIncome: z.number().finite(),
     quarterlyTax: z.number().finite(),
     reputation: z.number().finite().min(0).max(100),
-    state: z.enum(['opening', 'active', 'frozen']),
+    state: z.enum(['opening', 'active', 'frozen', 'closed']),
+    taxPayable: z.number().finite().min(0).optional(),
     taxRate: z.number().finite().min(0).max(100),
     type: z.enum(['retail', 'service', 'cafe', 'tech', 'manufacturing', 'food']),
     valuation: z.number().finite().min(0),

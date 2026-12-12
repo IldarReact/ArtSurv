@@ -1,64 +1,26 @@
 # Business Readiness Report
 
-Date: 2026-04-15
+## Completed
 
-## Implemented in this cycle
+- Documented business lifecycle, staffing, partnership, financial, and online acceptance rules in `business-contract.md`.
+- Added aggregate non-tax arrears, ordered settlement, closure write-off behavior, and arrears display in the business summary.
+- Added host-side business-update validation for event shape, sender presence, target presence, share rights, and approved equal-share proposals.
+- Added host batching for room turns. Shared businesses combine partner roles, skill levels, work intensity, and salary inputs; the largest-share partner's business result is copied to all partners while personal fields remain local.
+- Filtered employee assessments for recipients without owner/manager access.
+- Applied a common majority-or-approved-proposal guard to direct shared-business writes; failed approvals remain pending and notify the approver.
+- Added a host business snapshot registry populated from local state, turn submissions, business sync events, and authoritative updates.
+- Added ownership guards to player role assignment and unassignment.
+- Added focused tests for settlement, update authorization, pricing permissions, shared role/payroll calculation, room coordination, and a 10-player turn batch.
 
-## 1) Contract and audit artifacts
+## Verification
 
-- Added `docs/business/business-contract.md`.
-- Added `docs/business/business-gap-audit.md`.
+- `pnpm typecheck`
+- Focused Vitest suites for multiplayer coordination, business turns, arrears settlement, pricing, partnership behavior, and lifecycle actions.
 
-## 2) Hiring/Firing hardening
+Run the commands again after any changes; this report describes the current implementation rather than the earlier readiness cycle.
 
-- Enforced hire validation in `addEmployeeToBusiness` for new employee insertion.
-- Added explicit error handling for firing unknown employee IDs.
-- Added regression tests in:
-  - `src/core/model/slices/__tests__/employees-slice.test.ts`.
+## Remaining limitations
 
-## 3) Partnership governance depth
-
-- Fixed direct-share (>50%) path to correctly execute lifecycle operations in:
-  - `src/core/model/slices/activities/work/business/partnership/propose-logic.ts`.
-- Added direct behavior tests for freeze and branch opening in:
-  - `src/core/model/slices/__tests__/partnership-business-comprehensive.test.ts`.
-
-## 4) Financial loop reliability
-
-- Added determinism and market-impact assertions in:
-  - `src/core/lib/business/business-financials-integration.test.ts`.
-- Removed non-deterministic random demand from core non-preview financial calculation in:
-  - `src/core/lib/business/financials/revenue-calculator.ts`.
-
-## 5) Lifecycle and UI action wiring
-
-- Business management lifecycle and branch operations now use governance-aware action executor:
-  - `src/features/activities/work/business/business-management/hooks/use-business-actions/use-operational-actions.ts`
-  - `src/features/activities/work/business/business-management/business-management-dialog.tsx`
-
-## 6) Tooling baseline fix (required for business verification)
-
-- Updated aliases to match current `src/*` layout:
-  - `tsconfig.json`
-  - `vitest.config.ts`
-
-## Verification evidence
-
-- Business regression tests:
-  - `src/core/model/slices/__tests__/employees-slice.test.ts`
-  - `src/core/model/slices/__tests__/partnership-business-comprehensive.test.ts`
-  - `src/core/model/slices/activities/work/business/core-business/__tests__/lifecycle-logic.test.ts`
-  - `src/core/lib/business/business-financials-integration.test.ts`
-  - `src/core/lib/business/__tests__/hiring-logic.test.ts`
-  - Result: all passed (36 tests).
-
-- Lint check for changed files:
-  - No diagnostics reported by IDE lints for edited files.
-
-## Residual risks
-
-1. Workspace-level typecheck is currently not green due to pre-existing errors outside the modified business scope:
-   - `src/core/lib/business/__tests__/purchase-logic.test.ts`
-   - `src/core/model/slices/activities/bank/bank-slice.ts`
-2. `closeBusiness` at exactly 50/50 remains warning-only in UI flow (proposal flow not implemented for close/sell in applier).
-3. Some direct store actions can still be called programmatically outside UI paths; full policy enforcement in slice layer can be implemented as next hardening step.
+1. The host still processes each player's personal turn separately. The shared business input and committed business result converge, but a realistic 10+ player performance benchmark has not been run.
+2. Partnership governance still needs a complete ownership/action regression matrix. Role assignment and legal-case decisions use separate role permissions whose relationship to partnership voting is not yet specified.
+3. The 10-player test verifies functional batching only; it is not evidence of a guaranteed capacity or latency target.

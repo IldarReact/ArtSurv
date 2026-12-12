@@ -4,8 +4,15 @@ import {
   createEmployeeFromCandidate,
   createEmployeeObject,
 } from '@/core/lib/business'
+import { canManageBusinessAction } from '@/core/lib/business/partnership-permissions'
 import { broadcastBusinessEmployeesUpdate } from '@/core/lib/multiplayer/broadcast-utils'
-import type { EmployeeCandidate, Employee, EmployeeRole, EmployeeStars } from '@/core/types'
+import type {
+  Business,
+  EmployeeCandidate,
+  Employee,
+  EmployeeRole,
+  EmployeeStars,
+} from '@/core/types'
 
 import type { GameStore } from '../../../../types'
 import { updateBusinessInState } from '../utils/business-state-utils'
@@ -35,6 +42,29 @@ const AGES = {
 
 const EXPERIENCE_AGE_MULTIPLIER = 4
 
+function canManageEmployees(
+  state: GameStore,
+  business: Business,
+  playerId: string,
+  approvedProposalId?: string,
+): boolean {
+  const allowed = canManageBusinessAction(
+    business,
+    playerId,
+    state.businessProposals,
+    approvedProposalId,
+  )
+  if (!allowed) {
+    state.pushNotification({
+      message:
+        'Управлять сотрудниками общего бизнеса может владелец с долей больше 50% или партнёр с одобренным предложением.',
+      title: 'Недостаточно прав',
+      type: 'error',
+    })
+  }
+  return allowed
+}
+
 export function handleHireEmployee(
   state: GameStore,
   set: (fn: (state: GameStore) => Partial<GameStore>) => void,
@@ -57,6 +87,7 @@ export function handleHireEmployee(
 
   const business = player.businesses.find((b) => b.id === businessId)
   if (!business) return
+  if (!canManageEmployees(state, business, player.id)) return
 
   // 1. Списываем энергию за попытку через транзакцию (даже если будет отказ или ошибка валидации)
   if (
@@ -145,6 +176,7 @@ export function handleHireFamilyMember(
 
   const business = player.businesses.find((b) => b.id === businessId)
   if (!business) return
+  if (!canManageEmployees(state, business, player.id)) return
 
   // Validate hiring parameters
   // Family members are hired for free initially (or we can set a token salary)
@@ -241,12 +273,14 @@ export function handleFireEmployee(
   set: (fn: (state: GameStore) => Partial<GameStore>) => void,
   businessId: string,
   employeeId: string,
+  approvedProposalId?: string,
 ) {
   const player = state.player
   if (!player) return
 
   const business = player.businesses.find((b) => b.id === businessId)
   if (!business) return
+  if (!canManageEmployees(state, business, player.id, approvedProposalId)) return
 
   const employeeToFire = business.employees.find((e) => e.id === employeeId)
   if (!employeeToFire) {
@@ -273,7 +307,9 @@ export function handleFireEmployee(
     type: 'info',
   })
 
-  broadcastBusinessEmployeesUpdate(updatedBusiness, player)
+  if (!approvedProposalId) {
+    broadcastBusinessEmployeesUpdate(updatedBusiness, player)
+  }
 }
 
 export function handleAddEmployeeToBusiness(
@@ -285,14 +321,17 @@ export function handleAddEmployeeToBusiness(
   salary: number,
   playerId?: string,
   extraData?: Partial<Employee>,
+  approvedProposalId?: string,
 ) {
   const player = state.player
   if (!player) return
 
   const business = player.businesses.find((b) => b.id === businessId)
   if (!business) return
+  if (!canManageEmployees(state, business, player.id, approvedProposalId)) return
 
   const newEmployee = createEmployeeObject({
+    assessment: extraData?.assessment,
     experience: extraData?.experience,
     humanTraits: extraData?.humanTraits,
     id: playerId ? `player_${playerId}` : undefined,
@@ -340,5 +379,7 @@ export function handleAddEmployeeToBusiness(
 
   updateBusinessInState(set, businessId, () => updatedBusiness)
 
-  broadcastBusinessEmployeesUpdate(updatedBusiness, player)
+  if (!approvedProposalId) {
+    broadcastBusinessEmployeesUpdate(updatedBusiness, player)
+  }
 }

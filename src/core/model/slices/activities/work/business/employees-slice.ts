@@ -3,7 +3,6 @@ import type { BusinessSlice } from '../../../types/business.types'
 import {
   handleJoinBusinessAsEmployee,
   handleLeaveBusinessJob,
-  handleSetPlayerEmploymentEffort,
   handleSetPlayerEmploymentSalary,
   handleUpdateEmployeeInBusiness,
 } from './employees/employment-logic'
@@ -13,9 +12,18 @@ import {
   handleAddEmployeeToBusiness,
   handleHireFamilyMember,
 } from './employees/hire-logic'
+import { handleStudyEmployee } from './employees/study-logic'
 
 export const createEmployeesSlice: GameStateCreator<Partial<BusinessSlice>> = (set, get) => ({
-  addEmployeeToBusiness: (businessId, employeeName, role, salary, playerId, extraData) => {
+  addEmployeeToBusiness: (
+    businessId,
+    employeeName,
+    role,
+    salary,
+    playerId,
+    extraData,
+    approvedProposalId,
+  ) => {
     handleAddEmployeeToBusiness(
       get(),
       set,
@@ -25,11 +33,12 @@ export const createEmployeesSlice: GameStateCreator<Partial<BusinessSlice>> = (s
       salary,
       playerId,
       extraData,
+      approvedProposalId,
     )
   },
 
-  fireEmployee: (businessId, employeeId) => {
-    handleFireEmployee(get(), set, businessId, employeeId)
+  fireEmployee: (businessId, employeeId, approvedProposalId) => {
+    handleFireEmployee(get(), set, businessId, employeeId, approvedProposalId)
   },
 
   hireEmployee: (businessId, candidate) => {
@@ -40,23 +49,22 @@ export const createEmployeesSlice: GameStateCreator<Partial<BusinessSlice>> = (s
     handleHireFamilyMember(get(), set, businessId, familyMemberId, role)
   },
 
-  joinBusinessAsEmployee: (businessId, role, salary, productivity, effortPercent) => {
-    handleJoinBusinessAsEmployee(get(), set, businessId, role, salary, productivity, effortPercent)
+  joinBusinessAsEmployee: (businessId, role, salary) => {
+    handleJoinBusinessAsEmployee(get(), set, businessId, role, salary)
   },
 
   leaveBusinessJob: (businessId) => {
     handleLeaveBusinessJob(get(), set, businessId)
   },
 
-  setPlayerEmploymentEffort: (businessId, effortPercent) => {
-    handleSetPlayerEmploymentEffort(get(), set, businessId, effortPercent)
+  setPlayerEmploymentSalary: (businessId, salary, approvedProposalId) => {
+    handleSetPlayerEmploymentSalary(get(), set, businessId, salary, approvedProposalId)
   },
 
-  setPlayerEmploymentSalary: (businessId, salary) => {
-    handleSetPlayerEmploymentSalary(get(), set, businessId, salary)
-  },
+  studyEmployee: (businessId, employeeId, precision) =>
+    handleStudyEmployee(get(), set, businessId, employeeId, precision),
 
-  updateEmployeeInBusiness: (businessId, employeeId, updates) => {
-    handleUpdateEmployeeInBusiness(get(), set, businessId, employeeId, updates)
+  updateEmployeeInBusiness: (businessId, employeeId, updates, approvedProposalId) => {
+    handleUpdateEmployeeInBusiness(get(), set, businessId, employeeId, updates, approvedProposalId)
   },
 })

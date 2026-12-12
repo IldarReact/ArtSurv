@@ -9,27 +9,27 @@ import {
 } from './core-business/lifecycle-logic'
 
 export const createCoreBusinessSlice: GameStateCreator<Partial<BusinessSlice>> = (set, get) => ({
-  closeBusiness: (businessId) => {
-    handleCloseBusiness(get, set, businessId)
+  closeBusiness: (businessId, approvedProposalId) => {
+    handleCloseBusiness(get, set, businessId, approvedProposalId)
   },
 
   depositToBusinessWallet: (businessId: string, amount: number) => {
     handleDepositToBusinessWallet(get, set, businessId, amount)
   },
 
-  freezeBusiness: (businessId) => {
-    handleFreezeBusiness(get, set, businessId)
+  freezeBusiness: (businessId, approvedProposalId) => {
+    handleFreezeBusiness(get, set, businessId, approvedProposalId)
   },
 
-  openBranch: (sourceBusinessId) => {
-    handleOpenBranch(get, set, sourceBusinessId)
+  openBranch: (sourceBusinessId, approvedProposalId) => {
+    handleOpenBranch(get, set, sourceBusinessId, approvedProposalId)
   },
 
   openBusiness: (business, upfrontCost) => {
     handleOpenBusiness(get, set, business, upfrontCost)
   },
 
-  unfreezeBusiness: (businessId) => {
-    handleUnfreezeBusiness(get, set, businessId)
+  unfreezeBusiness: (businessId, approvedProposalId) => {
+    handleUnfreezeBusiness(get, set, businessId, approvedProposalId)
   },
 })

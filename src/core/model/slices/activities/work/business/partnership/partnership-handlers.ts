@@ -1,4 +1,5 @@
-import type { EmployeeRole } from '@/core/types/business.types'
+import { canStudyBusinessEmployees } from '@/core/lib/business'
+import type { Business, EmployeeRole } from '@/core/types/business.types'
 import type {
   BusinessChangeApprovedEvent,
   BusinessChangeProposedEvent,
@@ -100,6 +101,8 @@ export const createPartnershipHandlers = (
 
     const { businessId, changes } = event.payload
     const player = state.player
+    const business = player.businesses.find((item) => item.id === businessId)
+    const canViewAssessment = business ? canStudyBusinessEmployees(business, player) : false
 
     state.updatePlayer((prev) => ({
       businesses: changes.isClosed
@@ -107,7 +110,19 @@ export const createPartnershipHandlers = (
         : prev.businesses.map((business) => {
             if (business.id !== businessId) return business
 
-            const processedChanges = { ...changes }
+            const {
+              inventory,
+              playerEmployment: _playerEmployment,
+              playerRoles: _playerRoles,
+              playerWorkIntensity: _playerWorkIntensity,
+              ...sharedChanges
+            } = changes
+            const processedChanges: Partial<Business> = {
+              ...business,
+              ...sharedChanges,
+              employees: business.employees,
+              inventory: inventory ? { ...business.inventory, ...inventory } : business.inventory,
+            }
             let updatedPlayerEmployment = business.playerEmployment
 
             if (changes.employees && Array.isArray(changes.employees)) {
@@ -122,8 +137,6 @@ export const createPartnershipHandlers = (
                     productivity: 100,
                     startedTurn: state.turn,
                   }),
-                  effortPercent:
-                    selfAsEmployee.effortPercent ?? updatedPlayerEmployment?.effortPercent ?? 100,
                   role: selfAsEmployee.role,
                   salary: selfAsEmployee.salary,
                 }
@@ -131,9 +144,27 @@ export const createPartnershipHandlers = (
                 updatedPlayerEmployment = undefined
               }
 
-              processedChanges.employees = changes.employees.filter(
-                (emp) => emp.id !== `player_${player.id}`,
-              )
+              processedChanges.employees = changes.employees
+                .filter((employee) => employee.id !== `player_${player.id}`)
+                .map((employee) => {
+                  const existingEmployee = business.employees.find(
+                    (item) => item.id === employee.id,
+                  )
+                  const mergedEmployee = existingEmployee
+                    ? { ...existingEmployee, ...employee }
+                    : {
+                        ...employee,
+                        experience: 0,
+                        humanTraits: [],
+                        productivity: 100,
+                        skills: { efficiency: 50 },
+                        stars: 3 as const,
+                      }
+
+                  return canViewAssessment
+                    ? mergedEmployee
+                    : { ...mergedEmployee, assessment: undefined }
+                })
             }
 
             return {

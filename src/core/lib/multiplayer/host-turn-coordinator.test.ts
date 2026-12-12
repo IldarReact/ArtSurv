@@ -38,6 +38,32 @@ describe('HostTurnCoordinator', () => {
     expect(processPlayerTurn).not.toHaveBeenCalled()
   })
 
+  it('passes every ready submission to one room-level processor', () => {
+    const coordinator = new HostTurnCoordinator<number, number>()
+    coordinator.submit('host', 5, 10)
+    coordinator.submit('guest', 5, 20)
+    const processPlayerTurns = vi.fn((submissions: { playerId: string; state: number }[]) =>
+      submissions.map(({ playerId, state }) => ({ playerId, result: state * 2 })),
+    )
+
+    const results = coordinator.tryCommitBatch(
+      5,
+      ['host', 'guest'],
+      new Set(['host', 'guest']),
+      processPlayerTurns,
+    )
+
+    expect(processPlayerTurns).toHaveBeenCalledTimes(1)
+    expect(processPlayerTurns).toHaveBeenCalledWith([
+      { playerId: 'host', state: 10 },
+      { playerId: 'guest', state: 20 },
+    ])
+    expect(results).toEqual([
+      { playerId: 'host', result: 20 },
+      { playerId: 'guest', result: 40 },
+    ])
+  })
+
   it('allows a player to cancel their pending submission', () => {
     const coordinator = new HostTurnCoordinator<number, number>()
     coordinator.submit('host', 3, 10)

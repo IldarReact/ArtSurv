@@ -4,6 +4,7 @@ import { BUSINESS_BALANCE } from '../data-loaders/business-balance-loader'
 import { calculateTotalBusinessImpact } from './business-impacts'
 import { getRoleConfig } from './employee-roles.config'
 import { checkMinimumStaffing, getTotalEmployeesCount } from './player-roles'
+import { getPlayerWorkIntensityModifiers } from './roles/role-effects'
 
 const MAX_REPUTATION_EVENTS = 4
 const PERCENT_DIVISOR = 100
@@ -78,19 +79,38 @@ export function calculateReputation(
   }
 
   // Добавляем звезды игрока для каждой его роли
-  const activeRoles = [
-    ...business.playerRoles.managerialRoles,
-    ...(business.playerRoles.operationalRole ? [business.playerRoles.operationalRole] : []),
-  ]
+  if (business.sharedPartnerRoles) {
+    business.sharedPartnerRoles.forEach((partner) => {
+      partner.roles.forEach((role) => {
+        const skillName = getRoleConfig(role)?.skillGrowth?.name
+        const stars = skillName ? (partner.skillLevels[skillName] ?? DEFAULT_STARS) : DEFAULT_STARS
+        totalStars += Math.max(
+          1,
+          Math.min(
+            MAX_STARS,
+            stars *
+              getPlayerWorkIntensityModifiers(partner.playerWorkIntensity).productivityMultiplier,
+          ),
+        )
+      })
+    })
+  } else {
+    const activeRoles = [
+      ...business.playerRoles.managerialRoles,
+      ...(business.playerRoles.operationalRole ? [business.playerRoles.operationalRole] : []),
+    ]
 
-  activeRoles.forEach((role) => {
-    const config = getRoleConfig(role)
-    const skillName = config?.skillGrowth?.name
-    const playerSkill =
-      playerSkills && skillName ? playerSkills.find((s) => s.name === skillName) : null
-    const stars = playerSkill ? Math.max(1, Math.min(MAX_STARS, playerSkill.level)) : DEFAULT_STARS
-    totalStars += stars
-  })
+    activeRoles.forEach((role) => {
+      const config = getRoleConfig(role)
+      const skillName = config?.skillGrowth?.name
+      const playerSkill =
+        playerSkills && skillName ? playerSkills.find((s) => s.name === skillName) : null
+      const stars = playerSkill
+        ? Math.max(1, Math.min(MAX_STARS, playerSkill.level))
+        : DEFAULT_STARS
+      totalStars += stars
+    })
+  }
 
   const avgStars = totalSlots > 0 ? totalStars / totalSlots : 0
   const teamImpact = (avgStars / MAX_STARS) * PERCENT_DIVISOR * TEAM_STARS_WEIGHT // 5 звезд = 20 ед. репутации к базе

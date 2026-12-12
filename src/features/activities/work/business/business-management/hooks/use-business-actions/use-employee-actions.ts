@@ -14,36 +14,18 @@ export function useEmployeeActions(business: Business | undefined) {
 
   const handleHire = (
     candidate: EmployeeCandidate,
-    onJoinAsEmployee: (
-      businessId: string,
-      role: EmployeeRole,
-      salary: number,
-      productivity: number,
-      effortPercent: number,
-    ) => void,
+    onJoinAsEmployee: (businessId: string, role: EmployeeRole, salary: number) => void,
     onHireEmployee: (businessId: string, candidate: EmployeeCandidate) => void,
     setHireDialogOpen: (isOpen: boolean) => void,
   ) => {
     if (!business) return
-    const isMe =
-      candidate.id.startsWith('player_') ||
-      candidate.id === `player_${player?.id ?? 'local'}` ||
-      candidate.id === player?.id
-
-    const isManagerial = ['manager', 'accountant', 'marketer', 'lawyer', 'hr'].includes(
-      candidate.role,
-    )
+    const playerId = player?.id ?? ''
+    const isMe = !!player && (candidate.id === player.id || candidate.id === `player_${player.id}`)
 
     executeAction({
       directAction: () => {
         if (isMe) {
-          onJoinAsEmployee(
-            business.id,
-            candidate.role,
-            candidate.requestedSalary,
-            100,
-            isManagerial ? 50 : 100,
-          )
+          onJoinAsEmployee(business.id, candidate.role, candidate.requestedSalary)
         } else {
           onHireEmployee(business.id, candidate)
         }
@@ -55,7 +37,8 @@ export function useEmployeeActions(business: Business | undefined) {
         : `Предложение о найме ${candidate.name} отправлено партнёру`,
       notificationTitle: PROPOSAL_SENT_TITLE,
       proposalData: {
-        employeeId: isMe ? player?.id : undefined,
+        employeeAssessment: candidate.assessment,
+        employeeId: isMe ? playerId : undefined,
         employeeName: candidate.name,
         employeeRole: candidate.role,
         employeeSalary: candidate.requestedSalary,
@@ -68,7 +51,7 @@ export function useEmployeeActions(business: Business | undefined) {
       proposalType: isMe ? 'change_role' : 'hire_employee',
     })
 
-    if (!business.partners.length || canMakeDirectChanges(business, player?.id ?? '')) {
+    if (!business.partners.length || canMakeDirectChanges(business, playerId)) {
       setHireDialogOpen(false)
     }
   }

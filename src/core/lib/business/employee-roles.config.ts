@@ -82,6 +82,58 @@ export const EMPLOYEE_ROLES_CONFIG: Record<string, EmployeeRoleConfig> = {
     }),
   },
 
+  ad_manager: {
+    ...(rolesData.ad_manager as unknown as RawRoleData),
+    businessImpact: {
+      reputationBonus: (skill) =>
+        skill ? skill.level * rolesData.ad_manager.impactCoefficients.reputationBonus : 0,
+      salesBonus: (skill) =>
+        skill ? skill.level * rolesData.ad_manager.impactCoefficients.salesBonus : 0,
+    },
+    staffImpact: (stars) => ({
+      reputationBonus: stars * rolesData.ad_manager.impactCoefficients.staffReputationBonus,
+      salesBonus: stars * rolesData.ad_manager.impactCoefficients.staffSalesBonus,
+    }),
+  },
+
+  cleaner: {
+    ...(rolesData.cleaner as unknown as RawRoleData),
+    businessImpact: {
+      reputationBonus: (skill) =>
+        skill ? skill.level * rolesData.cleaner.impactCoefficients.reputationBonus : 0,
+    },
+    staffImpact: (stars) => ({
+      reputationBonus: stars * rolesData.cleaner.impactCoefficients.staffReputationBonus,
+    }),
+  },
+
+  content_creator: {
+    ...(rolesData.content_creator as unknown as RawRoleData),
+    businessImpact: {
+      reputationBonus: (skill) =>
+        skill ? skill.level * rolesData.content_creator.impactCoefficients.reputationBonus : 0,
+      salesBonus: (skill) =>
+        skill ? skill.level * rolesData.content_creator.impactCoefficients.salesBonus : 0,
+    },
+    staffImpact: (stars) => ({
+      reputationBonus: stars * rolesData.content_creator.impactCoefficients.staffReputationBonus,
+      salesBonus: stars * rolesData.content_creator.impactCoefficients.staffSalesBonus,
+    }),
+  },
+
+  cook: {
+    ...(rolesData.cook as unknown as RawRoleData),
+    businessImpact: {
+      efficiencyBase: (skill) =>
+        skill ? skill.level * rolesData.cook.impactCoefficients.efficiencyBasePerLevel : 0,
+    },
+    staffImpact: (stars) => ({
+      efficiencyBase: stars * rolesData.cook.impactCoefficients.staffEfficiencyBase,
+      reputationBonus: stars * rolesData.cook.impactCoefficients.staffReputationBonus,
+      salesBonus: stars * rolesData.cook.impactCoefficients.staffSalesBonus,
+    }),
+  },
+
   hr: {
     ...(rolesData.hr as unknown as RawRoleData),
     businessImpact: {
@@ -167,6 +219,17 @@ export const EMPLOYEE_ROLES_CONFIG: Record<string, EmployeeRoleConfig> = {
       efficiencyMultiplier:
         rolesData.technician.impactCoefficients.staffEfficiencyBase *
         (1 + rolesData.technician.impactCoefficients.staffEfficiencyStarBonus * stars),
+    }),
+  },
+
+  warehouse: {
+    ...(rolesData.warehouse as unknown as RawRoleData),
+    businessImpact: {
+      expenseReduction: (skill) =>
+        skill ? skill.level * rolesData.warehouse.impactCoefficients.expenseReduction : 0,
+    },
+    staffImpact: (stars) => ({
+      expenseReduction: stars * rolesData.warehouse.impactCoefficients.staffExpenseReduction,
     }),
   },
 

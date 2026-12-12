@@ -10,6 +10,7 @@ import type { Skill, SkillLevel, Job, Notification } from '@/core/types'
 import { LEVEL_4 } from '@/core/types/skill.types'
 
 import { formatGameDate } from '../quarter'
+import { applySkillProgress } from '../skill-progression'
 
 export interface JobSkillProgressionResult {
   notifications: Notification[]
@@ -46,33 +47,29 @@ export function processJobSkillProgression(
         protectedSkills.add(skillName)
         const skillIdx = updatedSkills.findIndex((s) => s.name === skillName)
 
-        if (skillIdx !== -1) {
-          const skill = { ...updatedSkills[skillIdx] }
+        const progression = applySkillProgress(
+          skillIdx === -1 ? undefined : updatedSkills[skillIdx],
+          skillName,
+          15,
+          currentTurn,
+          LEVEL_4 as SkillLevel,
+        )
+        if (skillIdx === -1) {
+          updatedSkills.push(progression.skill)
+        } else {
+          updatedSkills[skillIdx] = progression.skill
+        }
 
-          // Only progress below level 4
-          const PROGRESS_INCREMENT = 15
-          const PROGRESS_MAX = 100
-          if (skill.level < LEVEL_4) {
-            skill.progress += PROGRESS_INCREMENT
-            skill.lastPracticedTurn = currentTurn
-            skill.isBeingUsedAtWork = true
-
-            // Level up on 100+ progress
-            if (skill.progress >= PROGRESS_MAX) {
-              skill.level = (skill.level + 1) as SkillLevel
-              skill.progress = 0
-              notifications.push({
-                date: formatGameDate(currentYear, currentTurn),
-                id: `work_lvl_${String(Date.now())}_${String(Math.random())}`,
-                isRead: false,
-                message: `Благодаря работе ваш навык ${skill.name} повысился до уровня ${String(skill.level)}!`,
-                title: 'Профессиональный рост',
-                type: 'success',
-              })
-            }
-
-            updatedSkills[skillIdx] = skill
-          }
+        for (let levelIndex = 0; levelIndex < progression.levelsGained; levelIndex++) {
+          const level = progression.skill.level - progression.levelsGained + levelIndex + 1
+          notifications.push({
+            date: formatGameDate(currentYear, currentTurn),
+            id: `work_lvl_${String(Date.now())}_${String(Math.random())}`,
+            isRead: false,
+            message: `Благодаря работе ваш навык ${skillName} повысился до уровня ${String(level)}!`,
+            title: 'Профессиональный рост',
+            type: 'success',
+          })
         }
       })
     }

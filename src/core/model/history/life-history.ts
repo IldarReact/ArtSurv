@@ -78,6 +78,8 @@ function eventScore(event: LifeEvent): number {
   switch (event.kind) {
     case 'business_quarter':
       return clamp((event.gainOrLoss ?? 0) / 10_000, -1, 1)
+    case 'business_closed':
+      return -1
     case 'child_born':
       return 0.75 * Math.max(1, event.amount ?? 1)
     case 'course_completed':

@@ -1,6 +1,7 @@
 import type { Business } from '../../types/business.types'
 import type { Skill } from '../../types/skill.types'
 import { BUSINESS_BALANCE } from '../data-loaders/business-balance-loader'
+import { getBusinessQualityImpact } from './business-qualities'
 import { getRoleConfig } from './employee-roles.config'
 import { getPlayerRoleBusinessImpact } from './player-roles'
 
@@ -74,8 +75,15 @@ export function calculateTotalBusinessImpact(
     impact.staffProductivityBonus += playerImpact.staffProductivityBonus
   }
 
+  const qualityImpact = getBusinessQualityImpact(business)
+  impact.efficiencyBase += qualityImpact.efficiency
+  impact.salesBonusPct += qualityImpact.salesBonus
+  impact.expenseReductionPct += qualityImpact.expenseReduction
+  impact.reputationBonus += qualityImpact.reputation
+
   // Caps to prevent extreme values
   impact.taxReductionPct = Math.min(metrics.maxTaxReduction * 100, impact.taxReductionPct)
+  impact.expenseReductionPct = Math.max(-100, impact.expenseReductionPct)
   impact.expenseReductionPct = Math.min(
     metrics.maxExpenseReduction * 100,
     impact.expenseReductionPct,

@@ -1,3 +1,4 @@
+import { authorizeBusinessUpdate } from '@/core/lib/business'
 import {
   broadcastEvent,
   getMyConnectionId,
@@ -5,6 +6,7 @@ import {
   initMultiplayer,
   isHost,
   setPlayerGameFinished,
+  setPlayerIdentity,
   setTurnReady,
   subscribeToEvents,
   subscribeToTurnReadyStatus,
@@ -18,8 +20,11 @@ import type {
   RoomTurnResultState,
   RoomTurnSubmissionState,
 } from '@/core/lib/multiplayer/multiplayer.types'
-import { processRoomTurn } from '@/core/model/logic/turn/room-turn-processor'
+import { processRoomTurnSubmissions } from '@/core/model/logic/turn/room-turn-processor'
 import type { GameStore } from '@/core/model/slices/types'
+import { BusinessUpdatedEventSchema } from '@/core/schemas/business-update.schema'
+import type { Business } from '@/core/types/business.types'
+import type { BusinessUpdateChanges } from '@/core/types/events.types'
 
 import { useGameStore } from './store'
 
@@ -27,11 +32,76 @@ const hostTurnCoordinator = new HostTurnCoordinator<
   PlayerTurnSubmittedEvent['payload'],
   RoomTurnResultState
 >()
+const hostBusinessProposals = new Map<
+  string,
+  { approverId: string; businessId: string; initiatorId: string; isApproved: boolean }
+>()
+const hostBusinessRegistry = new Map<string, Business>()
 
 let syncedRoomId: string | null = null
 let unsubscribeEvents: (() => void) | null = null
 let unsubscribeReadiness: (() => void) | null = null
 let unsubscribeGameStatus: (() => void) | null = null
+
+function registerHostBusiness(state: GameStore, business: Business) {
+  if (!isHost()) return
+  hostBusinessRegistry.set(business.id, business)
+}
+
+function registerHostBusinesses(state: GameStore) {
+  if (!isHost() || !state.player) return
+  for (const business of state.player.businesses) {
+    registerHostBusiness(state, business)
+  }
+}
+
+function trackBusinessProposal(event: MultiplayerEvent) {
+  if (!isHost()) return
+
+  if (event.type === 'BUSINESS_CHANGE_PROPOSED') {
+    hostBusinessProposals.set(event.payload.proposalId, {
+      approverId: event.toPlayerId ?? '',
+      businessId: event.payload.businessId,
+      initiatorId: event.payload.initiatorId,
+      isApproved: false,
+    })
+  } else if (event.type === 'BUSINESS_CHANGE_APPROVED') {
+    const proposal = hostBusinessProposals.get(event.payload.proposalId)
+    if (
+      proposal &&
+      proposal.businessId === event.payload.businessId &&
+      proposal.approverId === event.payload.approverId
+    ) {
+      proposal.isApproved = true
+    }
+  }
+}
+
+function isAssessmentOnlyBusinessUpdate(
+  business: Business | undefined,
+  changes: BusinessUpdateChanges,
+): boolean {
+  if (
+    !business ||
+    Object.keys(changes).length !== 1 ||
+    !Array.isArray(changes.employees) ||
+    changes.employees.length !== business.employees.length
+  ) {
+    return false
+  }
+
+  const existingEmployees = new Map(business.employees.map((employee) => [employee.id, employee]))
+  return changes.employees.every((employee) => {
+    const existing = existingEmployees.get(employee.id)
+    return (
+      existing !== undefined &&
+      existing.name === employee.name &&
+      existing.avatar === employee.avatar &&
+      existing.role === employee.role &&
+      existing.salary === employee.salary
+    )
+  })
+}
 
 function getRoomTurnSubmission(state: GameStore): RoomTurnSubmissionState {
   return {
@@ -100,11 +170,11 @@ function commitReadyRoomTurn() {
 
   const turn = useGameStore.getState().turn
   const sharedState = useGameStore.getState()
-  const results = hostTurnCoordinator.tryCommit(
+  const results = hostTurnCoordinator.tryCommitBatch(
     turn,
     players.map((player) => player.clientId),
     new Set(players.filter((player) => player.turnReady).map((player) => player.clientId)),
-    (_playerId, submission) => processRoomTurn(sharedState, submission),
+    (submissions) => processRoomTurnSubmissions(sharedState, submissions),
   )
   if (!results) return
 
@@ -153,6 +223,9 @@ function commitReadyRoomTurn() {
 function receiveTurnSubmission(event: PlayerTurnSubmittedEvent) {
   if (!isHost() || event.payload.turn !== useGameStore.getState().turn) return
 
+  for (const business of event.payload.state.player?.businesses ?? []) {
+    hostBusinessRegistry.set(business.id, business)
+  }
   hostTurnCoordinator.submit(event.payload.connectionId, event.payload.turn, event.payload)
   commitReadyRoomTurn()
 }
@@ -163,7 +236,120 @@ function receiveTurnCancellation(event: PlayerTurnCancelledEvent) {
   hostTurnCoordinator.cancel(event.payload.connectionId, event.payload.turn)
 }
 
+function handleBusinessUpdated(event: Extract<MultiplayerEvent, { type: 'BUSINESS_UPDATED' }>) {
+  const state = useGameStore.getState()
+  const roomPlayers = getOnlinePlayers()
+
+  if (!isHost()) {
+    if (event.toPlayerId && state.player?.id !== event.toPlayerId) return
+    const hostPlayerId = roomPlayers.find((player) => player.isHost)?.playerId
+    if (event.payload.authoritative && event.fromPlayerId === hostPlayerId) {
+      state.onBusinessUpdated(event)
+    }
+    return
+  }
+
+  const parsedEvent = BusinessUpdatedEventSchema.safeParse(event)
+  if (!parsedEvent.success) {
+    if (
+      state.player &&
+      typeof event.fromPlayerId === 'string' &&
+      typeof event.payload.businessId === 'string'
+    ) {
+      broadcastEvent({
+        fromPlayerId: state.player.id,
+        payload: {
+          businessId: event.payload.businessId,
+          reason: 'Обновление бизнеса имеет неверный формат.',
+        },
+        toPlayerId: event.fromPlayerId,
+        type: 'BUSINESS_UPDATE_REJECTED',
+      })
+    }
+    state.pushNotification({
+      message: 'Получено некорректное обновление бизнеса; изменение не применено.',
+      title: 'Обновление бизнеса отклонено',
+      type: 'error',
+    })
+    return
+  }
+  if (parsedEvent.data.payload.authoritative || !state.player) return
+
+  const business =
+    state.player.businesses.find((item) => item.id === parsedEvent.data.payload.businessId) ??
+    hostBusinessRegistry.get(parsedEvent.data.payload.businessId)
+  const proposalId = parsedEvent.data.payload.approvedProposalId
+  const trackedProposal = proposalId ? hostBusinessProposals.get(proposalId) : undefined
+  const storedProposal = proposalId
+    ? state.businessProposals.find((item) => item.id === proposalId)
+    : undefined
+  const storedProposalProof = storedProposal
+    ? {
+        approverId: parsedEvent.data.fromPlayerId,
+        businessId: storedProposal.businessId,
+        initiatorId: storedProposal.initiatorId,
+        isApproved: storedProposal.status === 'approved',
+      }
+    : undefined
+  const proposal =
+    trackedProposal?.isApproved === true
+      ? trackedProposal
+      : storedProposalProof?.isApproved
+        ? storedProposalProof
+        : (trackedProposal ?? storedProposalProof)
+  const authorization = authorizeBusinessUpdate({
+    actorId: parsedEvent.data.fromPlayerId,
+    approvedProposal: proposal,
+    assessmentOnlyUpdate: isAssessmentOnlyBusinessUpdate(
+      business,
+      parsedEvent.data.payload.changes,
+    ),
+    business,
+    connectedPlayerIds: new Set(
+      roomPlayers.flatMap((player) => (player.playerId ? [player.playerId] : [])),
+    ),
+    hostPlayerId: state.player.id,
+    requestedProposalId: proposalId,
+    targetPlayerId: parsedEvent.data.toPlayerId,
+  })
+  if (!authorization.allowed) {
+    broadcastEvent({
+      fromPlayerId: state.player.id,
+      payload: {
+        businessId: parsedEvent.data.payload.businessId,
+        reason: authorization.reason ?? 'Недостаточно прав для изменения бизнеса.',
+      },
+      toPlayerId: parsedEvent.data.fromPlayerId,
+      type: 'BUSINESS_UPDATE_REJECTED',
+    })
+    return
+  }
+
+  if (proposalId && proposal?.isApproved) hostBusinessProposals.delete(proposalId)
+
+  state.onBusinessUpdated(event)
+  const updatedBusiness = state.player.businesses.find(
+    (item) => item.id === parsedEvent.data.payload.businessId,
+  )
+  if (updatedBusiness) registerHostBusiness(state, updatedBusiness)
+
+  broadcastEvent({
+    ...event,
+    fromPlayerId: state.player.id,
+    payload: {
+      ...event.payload,
+      authoritative: true,
+    },
+  })
+}
+
 function handleMultiplayerEvent(event: MultiplayerEvent) {
+  if (event.type === 'BUSINESS_SYNC') {
+    if (isHost()) {
+      hostBusinessRegistry.set(event.payload.business.id, event.payload.business)
+    }
+  }
+
   if (event.type === 'PLAYER_TURN_SUBMITTED') {
     receiveTurnSubmission(event)
     return
@@ -179,6 +365,12 @@ function handleMultiplayerEvent(event: MultiplayerEvent) {
     return
   }
 
+  if (event.type === 'BUSINESS_UPDATED') {
+    handleBusinessUpdated(event)
+    return
+  }
+
+  trackBusinessProposal(event)
   const state = useGameStore.getState()
   if (event.toPlayerId && state.player && event.toPlayerId !== state.player.id) return
 
@@ -198,8 +390,19 @@ function handleMultiplayerEvent(event: MultiplayerEvent) {
     case 'BUSINESS_CHANGE_REJECTED':
       state.onBusinessChangeRejected(event)
       break
-    case 'BUSINESS_UPDATED':
-      state.onBusinessUpdated(event)
+    case 'BUSINESS_UPDATE_REJECTED':
+      state.pushNotification({
+        message: event.payload.reason,
+        title: 'Действие с бизнесом отклонено',
+        type: 'error',
+      })
+      break
+    case 'DEAL_PROPOSED':
+    case 'DEAL_ACCEPTANCE_REQUESTED':
+    case 'DEAL_COMMITTED':
+    case 'DEAL_REJECTED':
+    case 'DEAL_CANCELLED':
+    case 'DEAL_FAILED':
       break
     case 'JOB_OFFER_ACCEPTED':
       state.onJobOfferAccepted(event)
@@ -228,12 +431,19 @@ export function enableMultiplayerSync() {
   unsubscribeReadiness?.()
   unsubscribeGameStatus?.()
   hostTurnCoordinator.clear()
+  hostBusinessProposals.clear()
+  hostBusinessRegistry.clear()
   syncedRoomId = room
 
+  registerHostBusinesses(useGameStore.getState())
   setPlayerGameFinished(useGameStore.getState().gameStatus === 'ended')
+  setPlayerIdentity(useGameStore.getState().player?.id ?? null)
   unsubscribeGameStatus = useGameStore.subscribe((state, previousState) => {
     if (state.gameStatus !== previousState.gameStatus) {
       setPlayerGameFinished(state.gameStatus === 'ended')
+    }
+    if (state.player?.id !== previousState.player?.id) {
+      setPlayerIdentity(state.player?.id ?? null)
     }
   })
   unsubscribeEvents = subscribeToEvents(handleMultiplayerEvent)
@@ -244,4 +454,5 @@ export function enableMultiplayerSync() {
 
 export function resetRoomTurnSync() {
   hostTurnCoordinator.clear()
+  hostBusinessRegistry.clear()
 }

@@ -3,6 +3,11 @@ interface TurnSubmission<TSubmission> {
   turn: number
 }
 
+export interface PlayerTurnSubmission<TSubmission> {
+  playerId: string
+  state: TSubmission
+}
+
 export interface PlayerTurnResult<TResult> {
   playerId: string
   result: TResult
@@ -31,6 +36,22 @@ export class HostTurnCoordinator<TSubmission, TResult> {
     readyPlayerIds: ReadonlySet<string>,
     processPlayerTurn: (playerId: string, state: TSubmission) => TResult,
   ): PlayerTurnResult<TResult>[] | null {
+    return this.tryCommitBatch(turn, playerIds, readyPlayerIds, (submissions) =>
+      submissions.map(({ playerId, state }) => ({
+        playerId,
+        result: processPlayerTurn(playerId, state),
+      })),
+    )
+  }
+
+  tryCommitBatch(
+    turn: number,
+    playerIds: string[],
+    readyPlayerIds: ReadonlySet<string>,
+    processPlayerTurns: (
+      submissions: PlayerTurnSubmission<TSubmission>[],
+    ) => PlayerTurnResult<TResult>[],
+  ): PlayerTurnResult<TResult>[] | null {
     if (
       this.committedTurns.has(turn) ||
       playerIds.length === 0 ||
@@ -45,10 +66,10 @@ export class HostTurnCoordinator<TSubmission, TResult> {
     })
     if (submissions.length !== playerIds.length) return null
 
-    const results = submissions.map(({ playerId, state }) => ({
-      playerId,
-      result: processPlayerTurn(playerId, state),
-    }))
+    const results = processPlayerTurns(submissions)
+    if (results.length !== submissions.length) {
+      throw new Error('Turn processor must return a result for every submitted player')
+    }
 
     this.committedTurns.add(turn)
     for (const playerId of playerIds) {

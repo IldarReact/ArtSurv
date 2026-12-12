@@ -65,6 +65,7 @@ interface EmployeeCardProps {
   salaryLabel?: string
   secondaryActionIcon?: React.ReactNode
   secondaryActionLabel?: string
+  starsAreApproximate?: boolean
   skillGrowth?: {
     name: string
     progress: number
@@ -117,6 +118,7 @@ export function EmployeeCard({
   secondaryActionLabel,
   skillGrowth,
   stars = 0,
+  starsAreApproximate = false,
   tertiaryActionIcon,
   tertiaryActionLabel,
   traits,
@@ -181,6 +183,7 @@ export function EmployeeCard({
         salary={salary}
         salaryLabel={salaryLabel}
         stars={stars}
+        starsAreApproximate={starsAreApproximate}
       />
 
       <EmployeeCardContent

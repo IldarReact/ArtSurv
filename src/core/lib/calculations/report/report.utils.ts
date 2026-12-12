@@ -3,6 +3,10 @@ import { getShopItem } from '@/core/lib/shop-helpers'
 import type { CountryEconomy, Player } from '@/core/types'
 import { getItemCost } from '@/core/types/shop.types'
 
+import { sanitizeNumber } from '../financial-helpers'
+import { calculatePaidBusinessSalary } from './business-salary'
+import type { QuarterlyReportParams } from './report.types'
+
 /**
  * Calculates total income from all family members, adjusted for inflation.
  */
@@ -29,6 +33,23 @@ export function calculateBusinessFinancials(player: Player) {
     businessTaxes += Math.round(b.quarterlyTax * shareFactor)
   })
   return { businessExpenses, businessRevenue, businessTaxes }
+}
+
+export function calculateQuarterlyBusinessFinancials(params: QuarterlyReportParams) {
+  const financials = params.businessFinancialsOverride
+    ? {
+        businessExpenses: params.businessFinancialsOverride.expenses,
+        businessRevenue: params.businessFinancialsOverride.income,
+        businessTaxes: params.businessFinancialsOverride.taxes,
+      }
+    : calculateBusinessFinancials(params.player)
+
+  return {
+    businessExpenses: sanitizeNumber(financials.businessExpenses),
+    businessRevenue: sanitizeNumber(financials.businessRevenue),
+    businessSalary: calculatePaidBusinessSalary(params.player),
+    businessTaxes: sanitizeNumber(financials.businessTaxes),
+  }
 }
 
 /**

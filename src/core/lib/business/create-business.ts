@@ -143,6 +143,7 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
       : undefined
 
   const business: Business = {
+    arrears: 0,
     autoPurchaseAmount: 0,
     // Branches
     branches: [],
@@ -153,8 +154,8 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
     currentValue: totalCost,
     description,
     efficiency: DEFAULT_EFFICIENCY,
-    employeeRoles,
 
+    employeeRoles,
     // Staffing
     employees: [],
     // History
@@ -165,6 +166,7 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
     // Identifiers
     id: businessId,
     initialCost: totalCost,
+
     insuranceCost: 0,
 
     // Inventory (for non-service businesses)
@@ -175,7 +177,6 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
       pricePerUnit: isServiceBased ? 0 : PRICE_PER_UNIT_NON_SERVICE,
       purchaseCost: isServiceBased ? 0 : PURCHASE_COST_NON_SERVICE,
     },
-
     isMainBranch: true,
     isServiceBased,
     lastQuarterlyUpdate: currentTurn,
@@ -183,15 +184,15 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
     minEmployees,
     monthlyExpenses: 0,
     monthlyIncome: 0,
-    name,
 
+    name,
     // Network & Partnerships
     networkId: undefined,
+
     // Opening Progress (if applicable)
     openingProgress,
 
     partners: [],
-
     playerRoles: {
       managerialRoles: [],
       operationalRole: null,
@@ -201,10 +202,10 @@ export function createBusinessObject(params: CreateBusinessParams): Business {
     proposals: [],
     quantity: initialQuantity ?? (isServiceBased ? 0 : INITIAL_QUANTITY_NON_SERVICE),
     quarterlyExpenses: 0,
+
     quarterlyIncome: 0,
 
     quarterlyTax: 0,
-
     // Metrics & Performance
     reputation: DEFAULT_REPUTATION,
     state: openingQuarters > 0 ? 'opening' : 'active',
@@ -256,6 +257,7 @@ export function createBusinessBranch(
 
   return {
     ...mainBusiness,
+    arrears: 0,
     efficiency: DEFAULT_EFFICIENCY,
     employees: [],
     eventsHistory: [],

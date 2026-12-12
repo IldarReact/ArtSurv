@@ -40,6 +40,18 @@ export {
 } from './employee-generator'
 
 export { calculateEmployeeKPI } from './employee-calculations'
+export { advanceBusinessQualities, getBusinessQualityImpact } from './business-qualities'
+export { resolveBusinessLegalCase } from './legal-cases'
+export {
+  canStudyBusinessEmployees,
+  estimateEmployeeDetails,
+  getEmployeeStudyEnergyCost,
+} from './employee-study'
+export { authorizeBusinessUpdate } from './business-update-permissions'
+export type {
+  BusinessUpdateAuthorization,
+  BusinessUpdateAuthorizationInput,
+} from './business-update-permissions'
 
 // ====== Layer 3: Business Metrics & Financials ======
 export { calculateEfficiency, calculateReputation, updateBusinessMetrics } from './business-metrics'
@@ -60,6 +72,7 @@ export {
   calculatePlayerRoleEffects,
   getPlayerRoleSkillGrowth,
   getPlayerRoleBusinessImpact,
+  getPlayerWorkIntensityModifiers,
   canPlayerTakeRole,
   isRoleFilled,
   getTotalEmployeesCount,

@@ -287,7 +287,13 @@ describe('Business Pricing & Market Tests', () => {
 
       const taxControl = control.debug?.taxAmount ?? 0
       const taxWithPlayerAcc = withPlayerAcc.debug?.taxAmount ?? 0
-      expect(taxWithPlayerAcc).toBeLessThanOrEqual(taxControl)
+      const controlTaxableIncome = (control.debug?.grossProfit ?? 0) - (control.debug?.opEx ?? 0)
+      const playerTaxableIncome =
+        (withPlayerAcc.debug?.grossProfit ?? 0) - (withPlayerAcc.debug?.opEx ?? 0)
+
+      expect(taxWithPlayerAcc / playerTaxableIncome).toBeLessThanOrEqual(
+        taxControl / controlTaxableIncome,
+      )
       expect(withPlayerAcc.netProfit).toBeGreaterThanOrEqual(control.netProfit)
     })
   })

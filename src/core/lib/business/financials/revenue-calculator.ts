@@ -40,6 +40,7 @@ export function calculateRevenue(
   salesBonusPct: number,
   staffProductivityBonus: number,
   isPreview: boolean,
+  purchaseBudget = Number.POSITIVE_INFINITY,
 ): RevenueResult {
   const inventory = business.inventory
 
@@ -63,6 +64,7 @@ export function calculateRevenue(
     salesBonusPct,
     staffProductivityBonus,
     isPreview,
+    purchaseBudget,
   )
 }
 
@@ -101,7 +103,7 @@ function calculateServiceDemand(
   }
 
   const staffingCheck = checkMinimumStaffing(business)
-  const staffingMod = staffingCheck.isValid ? FULL_STAFFING_MODIFIER : STAFFING_PENALTY
+  const staffingMod = staffingCheck.isValid ? FULL_STAFFING_MODIFIER : 0
 
   const salesBonusMod = 1 + salesBonusPct / PERCENT_DIVISOR
 
@@ -215,7 +217,11 @@ function calculateProduction(
   const { production } = BUSINESS_BALANCE
 
   let workersCount = business.employees.filter((e) => e.role === 'worker').length
-  if (business.playerRoles.operationalRole === 'worker') {
+  if (business.sharedPartnerRoles) {
+    workersCount += business.sharedPartnerRoles.filter((partner) =>
+      partner.roles.includes('worker'),
+    ).length
+  } else if (business.playerRoles.operationalRole === 'worker') {
     workersCount += 1
   }
 
@@ -240,19 +246,29 @@ function calculateProductRevenue(
   salesBonusPct: number,
   staffProductivityBonus: number,
   isPreview: boolean,
+  purchaseBudget: number,
 ): RevenueResult {
+  const staffingValid = checkMinimumStaffing(business).isValid
   const unitCost = inventory.purchaseCost
   const priceLevel = business.price
   const sellingPrice = calculateProductPrice(inventory, priceLevel)
 
   // 1. Production
-  const { actualProduction, productionCapacity } = calculateProduction(
+  const { actualProduction: plannedProduction, productionCapacity } = calculateProduction(
     business,
     currentEfficiency,
     staffProductivityBonus,
   )
 
-  const purchaseAmount = Math.max(actualProduction, Math.max(0, business.autoPurchaseAmount))
+  const plannedPurchaseAmount = staffingValid
+    ? Math.max(plannedProduction, Math.max(0, business.autoPurchaseAmount))
+    : 0
+  const affordablePurchaseAmount =
+    Number.isFinite(purchaseBudget) && unitCost > 0
+      ? Math.floor(Math.max(0, purchaseBudget) / unitCost)
+      : plannedPurchaseAmount
+  const purchaseAmount = Math.min(plannedPurchaseAmount, affordablePurchaseAmount)
+  const actualProduction = Math.min(plannedProduction, purchaseAmount)
   const purchaseCost = Math.round(purchaseAmount * unitCost)
 
   // 2. Demand & Sales
@@ -269,7 +285,7 @@ function calculateProductRevenue(
 
   const stock = inventory.currentStock
   const totalAvailable = stock + actualProduction
-  const salesVolume = Math.min(totalAvailable, Math.floor(finalDemand))
+  const salesVolume = staffingValid ? Math.min(totalAvailable, Math.floor(finalDemand)) : 0
 
   const salesIncome = Math.floor(salesVolume * sellingPrice)
   const cogs = Math.floor(salesVolume * unitCost)

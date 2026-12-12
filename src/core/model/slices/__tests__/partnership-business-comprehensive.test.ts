@@ -295,6 +295,8 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
       expect(store.businessProposals).toHaveLength(1)
       const proposalId = store.businessProposals[0].id
 
+      store.player!.id = 'player_2'
+      store.player!.name = 'Player 2'
       store.approveBusinessChange(proposalId)
 
       expect(store.player!.businesses).toHaveLength(0)
@@ -322,6 +324,30 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
 
       expect(store.businessProposals[0].status).toBe('approved')
       expect(store.player!.businesses[0].price).toBe(150)
+    })
+
+    it('keeps a proposal pending when its operation cannot be funded', () => {
+      store.businessProposals = [
+        {
+          businessId: 'biz_123',
+          changeType: 'fund_collection',
+          createdAt: 1,
+          data: { collectionAmount: 100000 },
+          id: 'proposal_1',
+          initiatorId: 'player_2',
+          initiatorName: 'Player 2',
+          status: 'pending',
+        },
+      ]
+
+      store.approveBusinessChange('proposal_1')
+
+      expect(store.businessProposals[0].status).toBe('pending')
+      expect(store.player!.businesses[0].walletBalance).toBeUndefined()
+      expect(store.player!.stats.money).toBe(20000)
+      expect(store.pushNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Изменения не применены', type: 'error' }),
+      )
     })
 
     it('should reject proposal without applying changes', () => {
@@ -354,6 +380,8 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
 
       expect(store.businessProposals).toHaveLength(1)
       const proposalId = store.businessProposals[0].id
+      store.player!.id = 'player_2'
+      store.player!.name = 'Player 2'
       store.approveBusinessChange(proposalId)
 
       const updatedBiz = store.player!.businesses[0]

@@ -26,8 +26,6 @@ export function canPlayerTakeRole(role: EmployeeRole, playerSkills: Skill[]): bo
   return currentLevel >= config.minSkillLevel
 }
 
-const COMPLEX_BUSINESS_THRESHOLD = 15
-
 /**
  * Проверить, выполнены ли минимальные требования к персоналу
  */
@@ -39,13 +37,10 @@ export function checkMinimumStaffing(business: Business): {
   workerCount: number
   requiredWorkers: number
 } {
-  // Базовые обязательные роли (для маленьких бизнесов только менеджер)
-  const globalRequiredRoles: EmployeeRole[] =
-    business.maxEmployees > COMPLEX_BUSINESS_THRESHOLD ? ['manager', 'accountant'] : ['manager']
   const specificRequiredRoles = business.employeeRoles
     .filter((r) => r.priority === 'required')
     .map((r) => r.role)
-  const allRequiredRoles = Array.from(new Set([...globalRequiredRoles, ...specificRequiredRoles]))
+  const allRequiredRoles = Array.from(new Set(specificRequiredRoles))
 
   const minEmployees = business.minEmployees
 
@@ -61,22 +56,25 @@ export function checkMinimumStaffing(business: Business): {
   // Подсчитать общее количество "сотрудников"
   const totalEmployees = getTotalEmployeesCount(business)
 
-  // Подсчитать только работников (worker)
-  let workerCount = business.employees.filter((e) => e.role === 'worker').length
-
-  // Если игрок выполняет роль worker, учитываем его
-  if (business.playerRoles.operationalRole === 'worker') {
-    workerCount += 1
+  const workerCount =
+    business.employees.filter((e) => e.role === 'worker').length +
+    (business.sharedPartnerRoles
+      ? business.sharedPartnerRoles.filter((partner) => partner.roles.includes('worker')).length
+      : business.playerRoles.operationalRole === 'worker'
+        ? 1
+        : 0)
+  const isBelowMinimumStaffing = totalEmployees < minEmployees
+  if (isBelowMinimumStaffing && !missingRoles.includes('worker')) {
+    missingRoles.push('worker')
   }
 
-  // Проверка: выполнены обязательные роли И достаточно работников
-  const isValid = missingRoles.length === 0 && workerCount >= minEmployees
+  const isValid = missingRoles.length === 0 && !isBelowMinimumStaffing
 
   return {
     isValid,
     missingRoles,
     requiredEmployees: minEmployees,
-    requiredWorkers: minEmployees,
+    requiredWorkers: 0,
     totalEmployees,
     workerCount,
   }

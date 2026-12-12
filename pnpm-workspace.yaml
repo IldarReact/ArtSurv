@@ -1,2 +1,4 @@
-ignoredBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: false
+  sharp: false
+  unrs-resolver: false

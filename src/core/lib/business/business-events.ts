@@ -5,6 +5,7 @@ import {
 import type { Skill } from '@/core/types'
 import type { Business, BusinessEvent } from '@/core/types/business.types'
 
+import { generateBusinessRoleEvents } from './business-role-events'
 import { getRoleConfig } from './employee-roles.config'
 import { getPlayerRoleBusinessImpact } from './player-roles'
 
@@ -20,6 +21,7 @@ export function generateBusinessEvents(
   business: Business,
   currentTurn: number,
   playerSkills?: Skill[],
+  random: () => number = Math.random,
 ): BusinessEvent[] {
   const state = business.state
   if (state !== 'active') return []
@@ -50,7 +52,7 @@ export function generateBusinessEvents(
   if (businessAge < MIN_BUSINESS_AGE_FOR_EVENTS) return []
 
   // 0-1 event per quarter (reduced from 0-3)
-  const eventCount = Math.random() < EVENT_CHANCE_THRESHOLD ? 1 : 0
+  const eventCount = random() < EVENT_CHANCE_THRESHOLD ? 1 : 0
 
   // Lowered base negative chance from 0.3 to 0.15
   let negativeChance =
@@ -65,7 +67,7 @@ export function generateBusinessEvents(
   }
 
   for (let i = 0; i < eventCount; i++) {
-    const isNegative = Math.random() < negativeChance
+    const isNegative = random() < negativeChance
 
     if (isNegative) {
       const evt = getRandomNegativeEvent()
@@ -109,5 +111,6 @@ export function generateBusinessEvents(
     }
   }
 
+  events.push(...generateBusinessRoleEvents(business, currentTurn, playerSkills, random))
   return events
 }

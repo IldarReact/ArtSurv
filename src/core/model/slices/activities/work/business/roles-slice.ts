@@ -1,5 +1,6 @@
-import { isManagerialRole } from '@/core/lib/business/employee-roles.config'
-import type { EmployeeRole } from '@/core/types/business.types'
+import { isManagerialRole, isOperationalRole } from '@/core/lib/business/employee-roles.config'
+import { canManageBusinessAction } from '@/core/lib/business/partnership-permissions'
+import type { EmployeeRole, PlayerWorkIntensity } from '@/core/types/business.types'
 
 import type { GameStateCreator } from '../../../types'
 
@@ -9,6 +10,18 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
     if (!state.player) return
 
     const isManagerial = isManagerialRole(role)
+    const isOperational = isOperationalRole(role)
+    if (!isManagerial && !isOperational) return
+
+    const business = state.player.businesses.find((item) => item.id === businessId)
+    if (business && !canManageBusinessAction(business, state.player.id, state.businessProposals)) {
+      state.pushNotification({
+        message: 'Назначение ролей в общем бизнесе требует доли больше 50%.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     state.updatePlayer((prev) => ({
       businesses: prev.businesses.map((b) => {
@@ -19,7 +32,7 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
           if (!playerRoles.managerialRoles.includes(role)) {
             playerRoles.managerialRoles = [...playerRoles.managerialRoles, role]
           }
-        } else {
+        } else if (isOperational) {
           playerRoles.operationalRole = role
         }
 
@@ -32,7 +45,12 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
           startedTurn: state.turn,
         }
 
-        return { ...b, playerEmployment, playerRoles }
+        return {
+          ...b,
+          playerEmployment,
+          playerRoles,
+          playerWorkIntensity: b.playerWorkIntensity ?? 'balanced',
+        }
       }),
     }))
   },
@@ -40,6 +58,16 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
   setPlayerManagerialRoles: (businessId: string, roles: EmployeeRole[]) => {
     const state = get()
     if (!state.player) return
+
+    const business = state.player.businesses.find((item) => item.id === businessId)
+    if (business && !canManageBusinessAction(business, state.player.id, state.businessProposals)) {
+      state.pushNotification({
+        message: 'Изменение ролей в общем бизнесе требует доли больше 50%.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     state.updatePlayer((prev) => ({
       businesses: prev.businesses.map((b) =>
@@ -54,6 +82,16 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
     const state = get()
     if (!state.player) return
 
+    const business = state.player.businesses.find((item) => item.id === businessId)
+    if (business && !canManageBusinessAction(business, state.player.id, state.businessProposals)) {
+      state.pushNotification({
+        message: 'Изменение ролей в общем бизнесе требует доли больше 50%.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
+
     state.updatePlayer((prev) => ({
       businesses: prev.businesses.map((b) =>
         b.id === businessId
@@ -63,9 +101,31 @@ export const createRolesSlice: GameStateCreator<Record<string, unknown>> = (set,
     }))
   },
 
+  setPlayerWorkIntensity: (businessId: string, intensity: PlayerWorkIntensity) => {
+    const state = get()
+    if (!state.player) return
+
+    state.updatePlayer((prev) => ({
+      businesses: prev.businesses.map((business) => {
+        if (business.id !== businessId) return business
+        return { ...business, playerWorkIntensity: intensity }
+      }),
+    }))
+  },
+
   unassignPlayerRole: (businessId: string, role: EmployeeRole) => {
     const state = get()
     if (!state.player) return
+
+    const business = state.player.businesses.find((item) => item.id === businessId)
+    if (business && !canManageBusinessAction(business, state.player.id, state.businessProposals)) {
+      state.pushNotification({
+        message: 'Изменение ролей в общем бизнесе требует доли больше 50%.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     state.updatePlayer((prev) => ({
       businesses: prev.businesses.map((b) => {

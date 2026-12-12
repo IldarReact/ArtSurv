@@ -6,6 +6,36 @@ const RADIX_BASE_36 = 36
 const SLICE_START = 2
 const SLICE_END = 9
 
+export interface BusinessPermissionProposal {
+  businessId: string
+  id: string
+  initiatorId: string
+  status: 'approved' | 'pending' | 'rejected'
+}
+
+export function canManageBusinessAction(
+  business: Business,
+  playerId: string,
+  proposals: readonly BusinessPermissionProposal[] = [],
+  approvedProposalId?: string,
+): boolean {
+  const partners = Array.isArray(business.partners) ? business.partners : []
+  const hasOtherPlayerPartner =
+    partners.some((partner) => partner.type === 'player' && partner.id !== playerId) ||
+    (business.partnerId !== undefined && business.partnerId !== playerId)
+
+  if (!hasOtherPlayerPartner || canMakeDirectChanges(business, playerId)) return true
+  if (!approvedProposalId || getPlayerShare(business, playerId) <= 0) return false
+
+  return proposals.some(
+    (proposal) =>
+      proposal.id === approvedProposalId &&
+      proposal.businessId === business.id &&
+      proposal.initiatorId !== playerId &&
+      proposal.status === 'approved',
+  )
+}
+
 /**
  * Проверяет, может ли игрок вносить изменения в бизнес без согласования
  * @returns true если доля > 50%
@@ -43,13 +73,17 @@ export function getPlayerShare(business: Business, playerId: string): number {
   }
 
   // Ищем в списке партнёров
-  const partner = business.partners.find((p) => p.id === playerId)
+  const partners = Array.isArray(business.partners) ? business.partners : []
+  const partner = partners.find((p) => p.id === playerId)
   if (partner) {
     return partner.share
   }
 
   // Если партнёров нет, игрок владеет 100%
-  if (business.partners.length === 0) {
+  if (partners.length === 0) {
+    if (business.partnerId && business.partnerId !== playerId) {
+      return MAJORITY_SHARE_THRESHOLD
+    }
     return FULL_SHARE
   }
 
@@ -60,8 +94,10 @@ export function getPlayerShare(business: Business, playerId: string): number {
  * Получает партнёра по бизнесу
  */
 export function getBusinessPartner(business: Business, playerId: string) {
+  const partners = Array.isArray(business.partners) ? business.partners : []
+
   // Ищем в списке партнёров (приоритет)
-  const partner = business.partners.find((p) => {
+  const partner = partners.find((p) => {
     return p.id !== playerId && p.type === 'player'
   })
 

@@ -24,6 +24,11 @@ const ALL_ROLES: EmployeeRole[] = [
   'worker',
   'lawyer',
   'hr',
+  'cook',
+  'warehouse',
+  'cleaner',
+  'ad_manager',
+  'content_creator',
 ]
 
 export function HireActionsSection({
@@ -48,7 +53,16 @@ export function HireActionsSection({
       </h4>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {ALL_ROLES.filter((role) => {
-          if (role === 'worker' || role === 'salesperson' || role === 'technician') {
+          if (
+            role === 'worker' ||
+            role === 'salesperson' ||
+            role === 'technician' ||
+            role === 'cook' ||
+            role === 'warehouse' ||
+            role === 'cleaner' ||
+            role === 'ad_manager' ||
+            role === 'content_creator'
+          ) {
             return true
           }
           return !isRoleFilled(business, role)

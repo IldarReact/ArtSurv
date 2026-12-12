@@ -12,6 +12,7 @@ interface Presence extends JsonObject {
   isHost: boolean
   isReady: boolean
   name: string
+  playerId: string | null
   selectedCountryId: string
   selectedArchetype: string | null
   turnReady: boolean
@@ -97,6 +98,7 @@ export function initMultiplayer(inputRoomId?: string, isCreator?: boolean): stri
       isHost: creator,
       isReady: false,
       name: randomName,
+      playerId: null,
       selectedArchetype: null,
       selectedCountryId: 'us',
       turnReady: false,
@@ -147,6 +149,7 @@ export function getOnlinePlayers(): Player[] {
     isLocal: false,
     isReady: other.presence.isReady,
     name: other.presence.name,
+    playerId: other.presence.playerId ?? null,
     selectedArchetype: other.presence.selectedArchetype,
     selectedCountryId: other.presence.selectedCountryId,
     turnReady: other.presence.turnReady,
@@ -163,6 +166,7 @@ export function getOnlinePlayers(): Player[] {
       isLocal: true,
       isReady: self.presence.isReady,
       name: self.presence.name,
+      playerId: self.presence.playerId ?? null,
       selectedArchetype: self.presence.selectedArchetype,
       selectedCountryId: self.presence.selectedCountryId,
       turnReady: self.presence.turnReady,
@@ -175,6 +179,11 @@ export function getOnlinePlayers(): Player[] {
 export function setPlayerName(name: string) {
   if (!roomInstance) return
   roomInstance.updatePresence({ name })
+}
+
+export function setPlayerIdentity(playerId: string | null) {
+  if (!roomInstance) return
+  roomInstance.updatePresence({ playerId })
 }
 
 export function setFinalScore(finalScore: number | null) {
@@ -329,6 +338,16 @@ export function triggerTurnAdvance() {
 
 export function broadcastEvent(event: MultiplayerEvent) {
   if (!roomInstance) return
+  if (isHost() && event.type === 'BUSINESS_UPDATED') {
+    roomInstance.broadcastEvent({
+      ...event,
+      payload: {
+        ...event.payload,
+        authoritative: true,
+      },
+    })
+    return
+  }
   roomInstance.broadcastEvent(event)
 }
 

@@ -42,7 +42,9 @@ export function isRoleFilled(business: Business, role: EmployeeRole): boolean {
   const hasEmployee = business.employees.some((e) => e.role === role)
 
   // Проверить, выполняет ли игрок эту роль
-  const playerHas = playerHasRole(business, role)
+  const playerHas = business.sharedPartnerRoles
+    ? business.sharedPartnerRoles.some((partner) => partner.roles.includes(role))
+    : playerHasRole(business, role)
 
   return hasEmployee || playerHas
 }
@@ -58,7 +60,8 @@ export function getEffectiveMaxEmployees(business: Business): number {
  * Подсчитать общее количество "сотрудников" (включая игрока во всех ролях)
  */
 export function getTotalEmployeesCount(business: Business): number {
-  const playerRolesCount =
-    business.playerRoles.managerialRoles.length + (business.playerRoles.operationalRole ? 1 : 0)
+  const playerRolesCount = business.sharedPartnerRoles
+    ? business.sharedPartnerRoles.reduce((total, partner) => total + partner.roles.length, 0)
+    : business.playerRoles.managerialRoles.length + (business.playerRoles.operationalRole ? 1 : 0)
   return business.employees.length + playerRolesCount
 }

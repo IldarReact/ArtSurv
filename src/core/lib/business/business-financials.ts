@@ -27,6 +27,7 @@ export function calculateBusinessFinancials(
   playerSkills?: Skill[],
   globalMarketValueInput = 1.0,
   economy?: CountryEconomy,
+  purchaseBudget = Number.POSITIVE_INFINITY,
 ): {
   income: number
   expenses: number
@@ -117,6 +118,7 @@ export function calculateBusinessFinancials(
     impacts.salesBonusPct,
     impacts.staffProductivityBonus,
     isPreview,
+    purchaseBudget,
   )
   const {
     cogs,

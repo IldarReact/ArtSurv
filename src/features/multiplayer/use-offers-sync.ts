@@ -155,6 +155,13 @@ export function useOffersSync() {
         case 'BUSINESS_CHANGE_APPROVED':
         case 'BUSINESS_CHANGE_REJECTED':
         case 'BUSINESS_UPDATED':
+        case 'BUSINESS_UPDATE_REJECTED':
+        case 'DEAL_PROPOSED':
+        case 'DEAL_ACCEPTANCE_REQUESTED':
+        case 'DEAL_COMMITTED':
+        case 'DEAL_REJECTED':
+        case 'DEAL_CANCELLED':
+        case 'DEAL_FAILED':
         case 'JOB_OFFER_ACCEPTED':
         case 'PLAYER_TURN_SUBMITTED':
         case 'PLAYER_TURN_CANCELLED':

@@ -3,6 +3,7 @@
 import { CheckCircle, Briefcase, Users, Globe, Zap } from 'lucide-react'
 import React from 'react'
 
+import { useGameStore } from '@/core/model/store'
 import type { EmployeeCandidate } from '@/core/types'
 import { CandidateCard } from '@/shared/components/business/candidate-card'
 import { Button } from '@/shared/components/button'
@@ -31,6 +32,7 @@ export function EmployeeHireDialog({
   onClose,
   onHire,
 }: EmployeeHireDialogProps) {
+  const localPlayerId = useGameStore((state) => state.player?.id)
   const {
     activeTab,
     customKPI,
@@ -42,6 +44,9 @@ export function EmployeeHireDialog({
     setCustomSalary,
     setSelectedCandidate,
   } = useHireDialog(isOpen, candidates)
+  const isLocalPlayerCandidate = (candidate: EmployeeCandidate) =>
+    !!localPlayerId &&
+    (candidate.id === localPlayerId || candidate.id === `player_${localPlayerId}`)
 
   return (
     <Dialog onOpenChange={onClose} open={isOpen}>
@@ -104,11 +109,11 @@ export function EmployeeHireDialog({
             <CandidateCard
               canAfford={true} // Убираем блокировку на уровне карточки для простоты клика
               candidate={candidate}
-              isMe={candidate.id.startsWith('player_')}
+              isMe={isLocalPlayerCandidate(candidate)}
               isSelected={selectedCandidate?.id === candidate.id}
               key={candidate.id}
-              onClick={() => {
-                setSelectedCandidate(candidate)
+              onClick={(assessment) => {
+                setSelectedCandidate(assessment ? { ...candidate, assessment } : candidate)
               }}
             />
           ))}
@@ -116,7 +121,7 @@ export function EmployeeHireDialog({
 
         {activeTab === 'players' &&
           selectedCandidate &&
-          !selectedCandidate.id.startsWith('player_') && (
+          !isLocalPlayerCandidate(selectedCandidate) && (
             <div className="mt-6">
               <SalarySettings
                 kpiBonus={customKPI}
@@ -154,7 +159,7 @@ export function EmployeeHireDialog({
               <div className="flex flex-col items-start leading-tight">
                 <span>
                   {activeTab === 'players'
-                    ? selectedCandidate?.id.startsWith('player_')
+                    ? selectedCandidate && isLocalPlayerCandidate(selectedCandidate)
                       ? 'Занять слот'
                       : 'Отправить оффер'
                     : 'Нанять'}

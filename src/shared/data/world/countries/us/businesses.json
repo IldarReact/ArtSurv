@@ -42,6 +42,16 @@
         "role": "accountant",
         "priority": "optional",
         "description": "Финансовый учет"
+      },
+      {
+        "role": "warehouse",
+        "priority": "recommended",
+        "description": "Контроль запасов и закупок"
+      },
+      {
+        "role": "cleaner",
+        "priority": "optional",
+        "description": "Чистота торгового зала"
       }
     ],
     "risk": "medium"
@@ -89,6 +99,11 @@
         "role": "marketer",
         "priority": "recommended",
         "description": "Привлечение клиентов"
+      },
+      {
+        "role": "cleaner",
+        "priority": "recommended",
+        "description": "Чистота помещения"
       }
     ],
     "risk": "low"
@@ -109,7 +124,7 @@
     "energyCost": 20,
     "stressImpact": 2,
     "maxEmployees": 40,
-    "minEmployees": 2,
+    "minEmployees": 3,
     "inventory": {
       "maxStock": 1200,
       "pricePerUnit": 4,
@@ -126,6 +141,21 @@
         "role": "worker",
         "priority": "required",
         "description": "Бариста и приготовление напитков"
+      },
+      {
+        "role": "cook",
+        "priority": "required",
+        "description": "Приготовление напитков и блюд"
+      },
+      {
+        "role": "warehouse",
+        "priority": "recommended",
+        "description": "Контроль запасов и закупок"
+      },
+      {
+        "role": "cleaner",
+        "priority": "optional",
+        "description": "Чистота кофейни"
       },
       {
         "role": "technician",
@@ -168,6 +198,11 @@
         "role": "salesperson",
         "priority": "required",
         "description": "Консультация и продажи"
+      },
+      {
+        "role": "warehouse",
+        "priority": "recommended",
+        "description": "Контроль запасов и закупок"
       }
     ],
     "risk": "high"

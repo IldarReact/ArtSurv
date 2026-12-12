@@ -45,6 +45,7 @@ export function useDealSync() {
         case 'BUSINESS_CHANGE_APPROVED':
         case 'BUSINESS_CHANGE_REJECTED':
         case 'BUSINESS_UPDATED':
+        case 'BUSINESS_UPDATE_REJECTED':
         case 'PLAYER_TURN_SUBMITTED':
         case 'PLAYER_TURN_CANCELLED':
         case 'ROOM_TURN_COMMITTED':

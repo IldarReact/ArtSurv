@@ -65,8 +65,25 @@ export function calculateOpEx(
   }
 
   // Add player salary
-  if (business.playerEmployment) {
-    baseEmployeesCost += calculateStaffMemberCost(business.playerEmployment, economy)
+  if (business.sharedPartnerRoles) {
+    for (const partner of business.sharedPartnerRoles) {
+      if (partner.roles.length === 0 && partner.salary <= 0) continue
+
+      baseEmployeesCost += calculateStaffMemberCost(
+        {
+          effortPercent: DEFAULT_EFFORT,
+          experience: partner.experience,
+          productivity: partner.productivity,
+          salary: partner.salary,
+        },
+        economy,
+      )
+    }
+  } else if (business.playerEmployment) {
+    baseEmployeesCost += calculateStaffMemberCost(
+      { ...business.playerEmployment, effortPercent: DEFAULT_EFFORT },
+      economy,
+    )
   }
 
   const payrollTaxes = baseEmployeesCost * (staffing.payrollTaxRate / PERCENT_DIVISOR)
@@ -74,7 +91,14 @@ export function calculateOpEx(
 
   // 2. Fixed Costs
   const actualStaffCount =
-    business.employees.length + (business.playerEmployment ? PLAYER_STAFF_COUNT : 0)
+    business.employees.length +
+    (business.sharedPartnerRoles
+      ? business.sharedPartnerRoles.filter(
+          (partner) => partner.roles.length > 0 || partner.salary > 0,
+        ).length
+      : business.playerEmployment
+        ? PLAYER_STAFF_COUNT
+        : 0)
   const CAPACITY_WEIGHT = 0.2
   const STAFFING_WEIGHT = 0.8
   const capacityFactor = business.maxEmployees * CAPACITY_WEIGHT
@@ -87,10 +111,7 @@ export function calculateOpEx(
   const MIN_FIXED_COSTS = staffing.minFixedCosts
 
   // 3. Reductions
-  const reductionFactor =
-    expenseReductionPct > 0
-      ? Math.max(0, REDUCTION_BASE - expenseReductionPct / PERCENT_DIVISOR)
-      : 1
+  const reductionFactor = Math.max(0, REDUCTION_BASE - expenseReductionPct / PERCENT_DIVISOR)
 
   const reducedEmployeesCost = Math.round(employeesCost * reductionFactor)
   const reducedRent = Math.round(rent * reductionFactor)

@@ -8,9 +8,12 @@ import type {
   EmployeeRole,
   Business,
   Employee,
+  EmployeeAssessment,
   BusinessPosition,
   Player,
+  PlayerWorkIntensity,
   Country,
+  StudyPrecision,
 } from '@/core/types'
 import type { Skill } from '@/core/types/skill.types'
 
@@ -26,6 +29,7 @@ interface EmployeeManagementProps {
   business: Business
   calculateEmployeeSalary: (employee: Employee, country: Country) => number
   canHireMore: boolean
+  canStudyEmployees: boolean
   country: Country
   handleDemoteEmployee: (id: string, name: string, salary: number, stars: number) => void
   handleFireEmployee: (id: string, name: string) => void
@@ -39,10 +43,16 @@ interface EmployeeManagementProps {
   handleUnassignRole: (role: EmployeeRole) => void
   openHireDialog: (role: EmployeeRole) => void
   player: Player
+  managementSkillLevel: number
   playerSkills: Skill[]
-  setEmployeeEffort: (businessId: string, employeeId: string, value: number) => void
-  setPlayerEmploymentEffort: (businessId: string, value: number) => void
   setPlayerEmploymentSalary: (businessId: string, value: number) => void
+  studyEmployee: (
+    businessId: string,
+    employeeId: string,
+    precision: StudyPrecision,
+  ) => EmployeeAssessment | null
+  setPlayerWorkIntensity: (businessId: string, intensity: PlayerWorkIntensity) => void
+  workIntensity: PlayerWorkIntensity
   staffingCheck: {
     isValid: boolean
     missingRoles: EmployeeRole[]
@@ -60,18 +70,21 @@ export function EmployeeManagement({
   business,
   calculateEmployeeSalary,
   canHireMore,
+  canStudyEmployees,
   country,
   handleDemoteEmployee,
   handleFireEmployee,
   handlePromoteEmployee,
   handleUnassignRole,
+  managementSkillLevel,
   openHireDialog,
   player,
   playerSkills,
-  setEmployeeEffort,
-  setPlayerEmploymentEffort,
   setPlayerEmploymentSalary,
+  setPlayerWorkIntensity,
   staffingCheck,
+  studyEmployee,
+  workIntensity,
 }: EmployeeManagementProps) {
   return (
     <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
@@ -120,19 +133,22 @@ export function EmployeeManagement({
           handleUnassignRole={handleUnassignRole}
           player={player}
           playerSkills={playerSkills}
-          setPlayerEmploymentEffort={setPlayerEmploymentEffort}
           setPlayerEmploymentSalary={setPlayerEmploymentSalary}
+          setPlayerWorkIntensity={setPlayerWorkIntensity}
+          workIntensity={workIntensity}
         />
 
         <NpcEmployeesSection
           business={business}
+          canStudyEmployees={canStudyEmployees}
           calculateEmployeeSalary={calculateEmployeeSalary}
           country={country}
           handleDemoteEmployee={handleDemoteEmployee}
           handleFireEmployee={handleFireEmployee}
           handlePromoteEmployee={handlePromoteEmployee}
           player={player}
-          setEmployeeEffort={setEmployeeEffort}
+          managementSkillLevel={managementSkillLevel}
+          studyEmployee={studyEmployee}
         />
 
         <VacanciesSection

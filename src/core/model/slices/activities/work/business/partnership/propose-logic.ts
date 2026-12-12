@@ -7,6 +7,7 @@ import {
   generateProposalId,
 } from '@/core/lib/business/partnership-permissions'
 import { broadcastEvent } from '@/core/lib/multiplayer'
+import { broadcastBusinessUpdate } from '@/core/lib/multiplayer/broadcast-utils'
 import type { BusinessChangeType, Business } from '@/core/types/business.types'
 
 import type { GameStore } from '../../../../types'
@@ -92,14 +93,16 @@ function handleFundCollection(
   const partner = getBusinessPartner(business, state.player.id)
   if (partner) {
     const updatedBusiness = state.player.businesses.find((b) => b.id === business.id)
-    broadcastEvent({
-      payload: {
-        businessId: business.id,
-        changes: { walletBalance: updatedBusiness?.walletBalance },
-      },
-      toPlayerId: partner.id,
-      type: 'BUSINESS_UPDATED',
-    })
+    if (updatedBusiness) {
+      broadcastBusinessUpdate(
+        updatedBusiness,
+        state.player,
+        {
+          walletBalance: updatedBusiness.walletBalance,
+        },
+        { toPlayerId: partner.id },
+      )
+    }
   }
 
   state.pushNotification({

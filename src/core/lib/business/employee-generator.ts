@@ -11,6 +11,7 @@ import type {
   EmployeeStars,
   EmployeeSkills,
   Employee,
+  EmployeeAssessment,
 } from '@/core/types/business.types'
 import type { CountryEconomy } from '@/core/types/economy.types'
 
@@ -64,12 +65,14 @@ export function createEmployeeObject(params: {
   humanTraits?: string[]
   productivity?: number
   effortPercent?: number
+  assessment?: EmployeeAssessment
 }): Employee {
   const radix = 36
   const subStart = 2
   const subEnd = 11
 
   return {
+    assessment: params.assessment,
     effortPercent: params.effortPercent ?? DEFAULT_EFFORT_PERCENT,
     experience: params.experience ?? 0,
     humanTraits: params.humanTraits ?? [],
@@ -90,6 +93,7 @@ export function createEmployeeObject(params: {
  */
 export function createEmployeeFromCandidate(candidate: EmployeeCandidate): Employee {
   return createEmployeeObject({
+    assessment: candidate.assessment,
     experience: candidate.experience,
     humanTraits: candidate.humanTraits,
     name: candidate.name,

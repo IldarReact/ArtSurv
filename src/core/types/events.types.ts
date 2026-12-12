@@ -2,14 +2,15 @@ import type {
   Business,
   BusinessChangeType,
   BusinessProposal,
+  BusinessState,
   BusinessRoleTemplate,
   BusinessType,
-  Employee,
+  EmployeeAssessment,
+  PlayerWorkIntensity,
   EmployeeRole,
 } from './business.types'
 import type { PlayerDeal } from './deal.types'
 import type { GameOffer } from './game-offers.types'
-
 export type GameEventType =
   | 'PARTNERSHIP_ACCEPTED'
   | 'PARTNERSHIP_UPDATED'
@@ -22,6 +23,7 @@ export type GameEventType =
   | 'BUSINESS_CHANGE_APPROVED'
   | 'BUSINESS_CHANGE_REJECTED'
   | 'BUSINESS_UPDATED'
+  | 'BUSINESS_UPDATE_REJECTED'
   | 'DEAL_PROPOSED'
   | 'DEAL_ACCEPTANCE_REQUESTED'
   | 'DEAL_COMMITTED'
@@ -109,6 +111,34 @@ export interface BusinessSyncEvent extends BaseGameEvent {
 }
 
 // Business Change Events
+export interface BusinessEmployeePublicData {
+  assessment?: EmployeeAssessment
+  avatar?: string
+  id: string
+  name: string
+  role: EmployeeRole
+  salary: number
+}
+
+export interface BusinessUpdateChanges {
+  arrears?: number
+  autoPurchaseAmount?: number
+  businessQualities?: Business['businessQualities']
+  employees?: BusinessEmployeePublicData[]
+  eventsHistory?: Business['eventsHistory']
+  inventory?: Partial<Business['inventory']>
+  isClosed?: boolean
+  openingProgress?: Business['openingProgress']
+  playerEmployment?: Business['playerEmployment']
+  playerRoles?: Business['playerRoles']
+  playerWorkIntensity?: PlayerWorkIntensity
+  price?: number
+  quantity?: number
+  reputation?: number
+  state?: BusinessState
+  walletBalance?: number
+}
+
 export interface BusinessChangeProposedEvent extends BaseGameEvent {
   payload: {
     businessId: string
@@ -141,19 +171,20 @@ export interface BusinessChangeRejectedEvent extends BaseGameEvent {
 
 export interface BusinessUpdatedEvent extends BaseGameEvent {
   payload: {
+    approvedProposalId?: string
+    authoritative?: boolean
     businessId: string
-    changes: {
-      price?: number
-      quantity?: number
-      employees?: Employee[]
-      state?: 'active' | 'frozen' | 'opening'
-      playerEmployment?: Business['playerEmployment']
-      walletBalance?: number
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      [key: string]: any
-    }
+    changes: BusinessUpdateChanges
   }
   type: 'BUSINESS_UPDATED'
+}
+
+export interface BusinessUpdateRejectedEvent extends BaseGameEvent {
+  payload: {
+    businessId: string
+    reason: string
+  }
+  type: 'BUSINESS_UPDATE_REJECTED'
 }
 
 export interface DealProposedEvent extends BaseGameEvent {
@@ -231,5 +262,6 @@ export type GameEvent =
   | BusinessChangeApprovedEvent
   | BusinessChangeRejectedEvent
   | BusinessUpdatedEvent
+  | BusinessUpdateRejectedEvent
   | JobOfferAcceptedEvent
   | DealEvent

@@ -1,6 +1,7 @@
 // Business-related types
 
 import type { Progressable } from './progress.types'
+import type { SkillLevel } from './skill.types'
 import type { StatEffect } from './stats.types'
 
 export type EmployeeRole =
@@ -12,6 +13,13 @@ export type EmployeeRole =
   | 'worker' // Рабочий
   | 'lawyer' // Юрист
   | 'hr' // HR-менеджер
+  | 'cook' // Повар
+  | 'warehouse' // Склад
+  | 'cleaner' // Уборщик
+  | 'ad_manager' // Менеджер по рекламе
+  | 'content_creator' // Контент-мейкер
+
+export type PlayerWorkIntensity = 'light' | 'balanced' | 'hard'
 
 export const STAR_1 = 1
 export const STAR_2 = 2
@@ -23,12 +31,21 @@ export const PERCENT_MIN = 0
 export const PERCENT_MAX = 100
 export const NEUTRAL_RELATION = 50
 
-export type EmployeeStars =
-  | typeof STAR_1
-  | typeof STAR_2
-  | typeof STAR_3
-  | typeof STAR_4
-  | typeof STAR_5
+export type EmployeeStars = SkillLevel
+
+export type StudyPrecision = 'low' | 'medium' | 'high'
+
+export interface EmployeeAssessment {
+  confidence: 'low' | 'medium' | 'high'
+  estimatedEfficiency: number
+  estimatedStars: EmployeeStars
+  observerSkillLevel: SkillLevel
+  precision: StudyPrecision
+}
+
+export interface EmployeeStudyReport extends EmployeeAssessment {
+  energyCost: number
+}
 
 export interface EmployeeSkills {
   efficiency: number // 0-100 - общая эффективность
@@ -37,6 +54,7 @@ export interface EmployeeSkills {
 }
 
 export interface Employee {
+  assessment?: EmployeeAssessment
   avatar?: string
   effortPercent?: number // Процент занятости (10-100)
   experience: number // Кварталы работы в компании
@@ -107,7 +125,7 @@ export type BusinessType =
   | 'manufacturing' // Производство
   | 'food' // Еда (для совместимости с данными)
 
-export type BusinessState = 'opening' | 'active' | 'frozen'
+export type BusinessState = 'opening' | 'active' | 'frozen' | 'closed'
 
 export interface BusinessInventory {
   autoPurchaseAmount: number // Сколько закупать каждый квартал
@@ -170,6 +188,17 @@ export interface BusinessPartner {
   type: PartnerType
 }
 
+export interface SharedPartnerRoleSnapshot {
+  effortPercent?: number
+  experience: number
+  playerId: string
+  playerWorkIntensity: PlayerWorkIntensity
+  productivity: number
+  roles: EmployeeRole[]
+  salary: number
+  skillLevels: Partial<Record<string, SkillLevel>>
+}
+
 export type BusinessChangeType =
   | 'price' // Изменение цены
   | 'quantity' // Изменение количества
@@ -216,6 +245,7 @@ export interface BusinessProposal {
     skills?: EmployeeSkills
     experience?: number
     humanTraits?: string[]
+    employeeAssessment?: EmployeeAssessment
 
     // Для fire_employee
     fireEmployeeId?: string
@@ -274,9 +304,38 @@ export interface BusinessEvent {
     efficiency?: number
   }
   id: string
+  quality?: BusinessQuality
   title: string
   turn: number
   type: 'positive' | 'negative'
+}
+
+export type BusinessQualityCode =
+  | 'clean_premises'
+  | 'legal_case'
+  | 'signature_dish'
+  | 'stock_discrepancy'
+  | 'supplier_discount'
+  | 'team_cohesion'
+  | 'viral_campaign'
+
+export type BusinessQualityStrategy = 'settle' | 'defend' | 'delay'
+
+export interface BusinessQuality {
+  code: BusinessQualityCode
+  description: string
+  effects: {
+    efficiency?: number
+    expenseReduction?: number
+    reputation?: number
+    salesBonus?: number
+  }
+  id: string
+  kind: 'buff' | 'debuff'
+  penaltyOnExpiry?: number
+  remainingQuarters: number
+  requiredRole?: EmployeeRole
+  title: string
 }
 
 export interface BusinessGoal {
@@ -295,6 +354,8 @@ export interface Business {
   createdAt: number
   creationCost: StatEffect // Энергия, потраченная при создании (один раз)
   currentValue: number // Текущая стоимость бизнеса
+  closureReason?: 'tax-default'
+  closedAtTurn?: number
   description: string
   efficiency: number // 0-100
   employeeRoles: BusinessRoleTemplate[] // Структурированные роли из шаблона
@@ -318,10 +379,19 @@ export interface Business {
 
   lastQuarterlyUpdate: number
   lastQuarterSummary?: {
+    cashBalanceAfter?: number
+    cashBalanceBefore?: number
+    closedForTaxDefault?: boolean
+    arrearsAdded?: number
+    arrearsAfter?: number
+    arrearsPaid?: number
     sold: number
     priceUsed: number
     salesIncome: number
     taxes: number
+    accruedTaxes?: number
+    unpaidTax?: number
+    playerSalaryPaid?: number
     expenses: number
     netProfit: number
     reputationChange?: number
@@ -385,6 +455,7 @@ export interface Business {
     effortPercent?: number
     productivity?: number // Текущая продуктивность (0-100)
   }
+  playerWorkIntensity?: PlayerWorkIntensity
 
   playerInvestment?: number // Инвестиции текущего игрока
   // Роли игрока в бизнесе
@@ -395,6 +466,7 @@ export interface Business {
     // Операционная роль (только одна, полный рабочий день)
     operationalRole: EmployeeRole | null // Текущая операционная роль или null
   }
+  sharedPartnerRoles?: SharedPartnerRoleSnapshot[]
 
   playerShare?: number // Доля текущего игрока в %
   price: number
@@ -404,6 +476,7 @@ export interface Business {
   // partners уже определены выше
 
   quantity: number
+  businessQualities?: BusinessQuality[]
 
   quarterlyExpenses: number // Расходы за последний квартал
   quarterlyIncome: number // Доход за последний квартал
@@ -416,13 +489,16 @@ export interface Business {
 
   // Налоги и страховка
   taxRate: number // Ставка налога (0-100, например 15 = 15%)
+  taxPayable?: number
 
   type: BusinessType
   valuation: number // Оценка стоимости бизнеса
-  walletBalance?: number // Деньги бизнеса (кошелёк для операций)
+  arrears?: number
+  walletBalance?: number // Остаток счёта бизнеса
 }
 
 export interface EmployeeCandidate {
+  assessment?: EmployeeAssessment
   avatar?: string
   countryId?: string
   experience: number

@@ -70,6 +70,33 @@ describe('lifecycle-logic', () => {
       expect(player.stats.money).toBe(6000)
     })
 
+    it('deducts business arrears from liquidation proceeds and caps the payout at zero', () => {
+      const biz = { ...createMockBusiness('b1'), arrears: 12000 }
+      const player = createMockPlayer(1000, [biz])
+      const set = createSetMock()
+      const get = () =>
+        ({
+          performTransaction: (cost: StatEffect) => {
+            if (cost.money !== undefined && player.stats.money + cost.money < 0) return false
+            if (cost.money !== undefined) {
+              player.stats.money += cost.money
+            }
+            return true
+          },
+          player,
+          updatePlayer: (updater: Partial<Player> | ((prev: Player) => Partial<Player>)) => {
+            const patch = typeof updater === 'function' ? updater(player) : updater
+            Object.assign(player, patch)
+            set({ player: { ...player } })
+          },
+        }) as unknown as GameStore
+
+      handleCloseBusiness(get, set, 'b1')
+
+      expect(player.stats.money).toBe(1000)
+      expect(player.businesses).toHaveLength(0)
+    })
+
     it('should block direct close when player has only 50% share', () => {
       const biz = {
         ...createMockBusiness('b1'),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { Business, Player } from '@/core/types'
 import type { StatEffect } from '@/core/types/stats.types'
@@ -8,6 +8,7 @@ import type { GameStore } from '../types'
 import type { LocalGameState, LocalPlayer } from '../types'
 
 function createMockState(initial?: Partial<LocalGameState>) {
+  const pushNotification = vi.fn()
   let state = {
     offers: [],
     player: {
@@ -27,6 +28,7 @@ function createMockState(initial?: Partial<LocalGameState>) {
       state.player!.stats.money += cost.money ?? 0
       return true
     },
+    pushNotification,
     updatePlayer: (updater: Partial<Player> | ((prev: Player) => Partial<Player>)) => {
       const patch = typeof updater === 'function' ? updater(state.player!) : updater
       state.player = { ...state.player, ...patch } as unknown as Player
@@ -36,7 +38,7 @@ function createMockState(initial?: Partial<LocalGameState>) {
     const newState = typeof patch === 'function' ? patch(state) : patch
     state = { ...state, ...newState } as GameStore
   }
-  return { get, set, state: () => state }
+  return { get, pushNotification, set, state: () => state }
 }
 
 describe('pricing-production-slice', () => {
@@ -183,5 +185,40 @@ describe('pricing-production-slice', () => {
     )
     slice.setAutoPurchase('biz_1', 250)
     expect((state().player!.businesses[0] as any).inventory.autoPurchaseAmount).toBe(250)
+    expect((state().player!.businesses[0] as any).autoPurchaseAmount).toBe(250)
+  })
+
+  it('rejects direct quantity changes for an equal-share partner', () => {
+    const { get, pushNotification, set, state } = createMockState({
+      player: {
+        businesses: [
+          {
+            id: 'biz_shared',
+            isServiceBased: false,
+            partners: [
+              { id: 'p1', share: 50, type: 'player' },
+              { id: 'p2', share: 50, type: 'player' },
+            ],
+            playerShare: 50,
+            quantity: 100,
+          },
+        ],
+        id: 'p1',
+        name: 'Player',
+        stats: { money: 0 },
+      },
+    } as unknown as LocalGameState)
+
+    const slice = createPricingProductionSlice(
+      set as unknown as Parameters<typeof createPricingProductionSlice>[0],
+      get as unknown as Parameters<typeof createPricingProductionSlice>[1],
+      {} as unknown as Parameters<typeof createPricingProductionSlice>[2],
+    )
+    slice.setQuantity('biz_shared', 250)
+
+    expect((state().player!.businesses[0] as any).quantity).toBe(100)
+    expect(pushNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Недостаточно прав', type: 'error' }),
+    )
   })
 })

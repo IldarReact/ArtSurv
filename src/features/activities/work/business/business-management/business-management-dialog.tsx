@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react'
 
 import {
+  canStudyBusinessEmployees,
   calculateBusinessFinancials,
   checkMinimumStaffing,
   getEffectiveMaxEmployees,
@@ -28,6 +29,7 @@ import { BusinessGoals } from './components/business-goals'
 import { LifecycleManagement } from './components/business-lifecycle/lifecycle-management'
 import { NetworkManagement } from './components/business-lifecycle/network-management'
 import { PartnershipManagement } from './components/business-lifecycle/partnership-management'
+import { BusinessQualitiesPanel } from './components/business-qualities-panel'
 import { EmployeeManagement } from './components/employee-management'
 import { MetricsOverview } from './components/metrics-overview'
 import { PricingAndProduction } from './components/pricing-and-production'
@@ -51,10 +53,11 @@ export function BusinessManagementDialog({
     joinBusinessAsEmployee: onJoinAsEmployee,
     openBranch,
     player,
-    setEmployeeEffort,
-    setPlayerEmploymentEffort,
+    resolveBusinessLegalCase,
     setPlayerEmploymentSalary,
+    setPlayerWorkIntensity,
     setQuantity: setBusinessQuantity,
+    studyEmployee,
     unassignPlayerRole: unassignRole,
     unfreezeBusiness,
   } = useGameStore()
@@ -86,6 +89,8 @@ export function BusinessManagementDialog({
 
   const country = countries[player.countryId]
   const playerSkills = player.personal.skills
+  const managementSkillLevel = playerSkills.find((skill) => skill.name === 'Менеджмент')?.level ?? 1
+  const canStudyEmployees = canStudyBusinessEmployees(business, player)
   const playerShare = business.partners.find((p) => p.id === player.id)?.share ?? 0
 
   const staffingCheck = checkMinimumStaffing(business)
@@ -147,6 +152,11 @@ export function BusinessManagementDialog({
                 <p className="text-2xl font-black text-emerald-400">
                   ${(business.walletBalance ?? 0).toLocaleString()}
                 </p>
+                {(business.arrears ?? 0) > 0 && (
+                  <p className="text-sm font-semibold text-amber-300">
+                    Долг: ${(business.arrears ?? 0).toLocaleString()}
+                  </p>
+                )}
               </div>
             </div>
           </DialogHeader>
@@ -163,6 +173,13 @@ export function BusinessManagementDialog({
             />
 
             <BusinessGoals goals={business.businessGoals} />
+
+            <BusinessQualitiesPanel
+              business={business}
+              onResolveLegalCase={(qualityId, strategy) => {
+                resolveBusinessLegalCase(business.id, qualityId, strategy)
+              }}
+            />
 
             <PricingAndProduction
               country={country}
@@ -188,6 +205,7 @@ export function BusinessManagementDialog({
               availableBudget={availableBudget}
               availablePositions={availablePositions}
               business={business}
+              canStudyEmployees={canStudyEmployees}
               calculateEmployeeSalary={calculateEmployeeSalary}
               canHireMore={canHireMore}
               country={country}
@@ -202,9 +220,11 @@ export function BusinessManagementDialog({
               openHireDialog={openHireDialog}
               player={player}
               playerSkills={playerSkills}
-              setEmployeeEffort={setEmployeeEffort}
-              setPlayerEmploymentEffort={setPlayerEmploymentEffort}
+              managementSkillLevel={managementSkillLevel}
+              studyEmployee={studyEmployee}
               setPlayerEmploymentSalary={setPlayerEmploymentSalary}
+              setPlayerWorkIntensity={setPlayerWorkIntensity}
+              workIntensity={business.playerWorkIntensity ?? 'balanced'}
               staffingCheck={staffingCheck}
             />
 

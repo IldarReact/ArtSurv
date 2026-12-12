@@ -1,13 +1,11 @@
+import { isManagerialRole, isOperationalRole } from '@/core/lib/business/employee-roles.config'
+import { canManageBusinessAction } from '@/core/lib/business/partnership-permissions'
 import { broadcastBusinessEmployeesUpdate } from '@/core/lib/multiplayer/broadcast-utils'
 import type { Employee, EmployeeRole } from '@/core/types'
 
 import type { GameStore } from '../../../../types'
 import { updateBusinessInState } from '../utils/business-state-utils'
 
-const DEFAULT_MANAGERIAL_EFFORT = 50
-const DEFAULT_OPERATIONAL_EFFORT = 100
-const MIN_EFFORT_PERCENT = 10
-const MAX_EFFORT_PERCENT = 100
 const INITIAL_EXPERIENCE = 0
 const DEFAULT_PRODUCTIVITY = 100
 
@@ -18,7 +16,6 @@ export function handleJoinBusinessAsEmployee(
   role: EmployeeRole,
   salary: number,
   productivity = DEFAULT_PRODUCTIVITY,
-  effortPercent?: number,
 ) {
   const player = state.player
   if (!player) return
@@ -26,13 +23,9 @@ export function handleJoinBusinessAsEmployee(
   const business = player.businesses.find((b) => b.id === businessId)
   if (!business || business.playerEmployment) return
 
-  const isManagerial = (
-    ['manager', 'accountant', 'marketer', 'lawyer', 'hr'] as EmployeeRole[]
-  ).includes(role)
-  const isOperational = (['salesperson', 'technician', 'worker'] as EmployeeRole[]).includes(role)
-  const finalEffortPercent =
-    effortPercent ?? (isManagerial ? DEFAULT_MANAGERIAL_EFFORT : DEFAULT_OPERATIONAL_EFFORT)
-
+  const isManagerial = isManagerialRole(role)
+  const isOperational = isOperationalRole(role)
+  if (!isManagerial && !isOperational) return
   updateBusinessInState(set, businessId, (b) => {
     const nextPlayerRoles = { ...b.playerRoles }
     if (isManagerial) {
@@ -46,7 +39,7 @@ export function handleJoinBusinessAsEmployee(
     const updatedBusiness = {
       ...b,
       playerEmployment: {
-        effortPercent: finalEffortPercent,
+        effortPercent: 100,
         experience: INITIAL_EXPERIENCE,
         productivity,
         role,
@@ -54,12 +47,8 @@ export function handleJoinBusinessAsEmployee(
         startedTurn: state.turn,
       },
       playerRoles: nextPlayerRoles,
+      playerWorkIntensity: b.playerWorkIntensity ?? 'balanced',
     }
-
-    // Call broadcast after update
-    setTimeout(() => {
-      broadcastBusinessEmployeesUpdate(updatedBusiness, player)
-    }, 0)
 
     return updatedBusiness
   })
@@ -81,9 +70,7 @@ export function handleLeaveBusinessJob(
     const roleToLeave = b.playerEmployment?.role
 
     if (roleToLeave) {
-      const isManagerial = (
-        ['manager', 'accountant', 'marketer', 'lawyer', 'hr'] as EmployeeRole[]
-      ).includes(roleToLeave)
+      const isManagerial = isManagerialRole(roleToLeave)
       if (isManagerial) {
         nextPlayerRoles.managerialRoles = nextPlayerRoles.managerialRoles.filter(
           (r) => r !== roleToLeave,
@@ -99,49 +86,6 @@ export function handleLeaveBusinessJob(
       playerRoles: nextPlayerRoles,
     }
 
-    // Call broadcast after update
-    setTimeout(() => {
-      broadcastBusinessEmployeesUpdate(updatedBusiness, player)
-    }, 0)
-
-    return updatedBusiness
-  })
-}
-
-export function handleSetPlayerEmploymentEffort(
-  state: GameStore,
-  set: (fn: (state: GameStore) => Partial<GameStore>) => void,
-  businessId: string,
-  effortPercent: number,
-) {
-  const player = state.player
-  if (!player) return
-
-  const clamped = Math.max(
-    MIN_EFFORT_PERCENT,
-    Math.min(MAX_EFFORT_PERCENT, Math.round(effortPercent)),
-  )
-
-  updateBusinessInState(set, businessId, (b) => {
-    if (!b.playerEmployment) return b
-
-    const role = b.playerEmployment.role
-    const isOperational = (['salesperson', 'technician', 'worker'] as EmployeeRole[]).includes(role)
-    const newEffort = isOperational ? MAX_EFFORT_PERCENT : clamped
-
-    const updatedBusiness = {
-      ...b,
-      playerEmployment: {
-        ...b.playerEmployment,
-        effortPercent: newEffort,
-      },
-    }
-
-    // Call broadcast after update
-    setTimeout(() => {
-      broadcastBusinessEmployeesUpdate(updatedBusiness, player)
-    }, 0)
-
     return updatedBusiness
   })
 }
@@ -151,9 +95,21 @@ export function handleSetPlayerEmploymentSalary(
   set: (fn: (state: GameStore) => Partial<GameStore>) => void,
   businessId: string,
   salary: number,
+  approvedProposalId?: string,
 ) {
   const player = state.player
   if (!player) return
+  const business = player.businesses.find((item) => item.id === businessId)
+  if (!business) return
+  if (!canManageBusinessAction(business, player.id, state.businessProposals, approvedProposalId)) {
+    state.pushNotification({
+      message:
+        'Изменение зарплаты в общем бизнесе требует доли больше 50% или одобренного предложения.',
+      title: 'Недостаточно прав',
+      type: 'error',
+    })
+    return
+  }
 
   const clamped = Math.max(0, Math.round(salary))
 
@@ -168,11 +124,6 @@ export function handleSetPlayerEmploymentSalary(
       },
     }
 
-    // Call broadcast after update
-    setTimeout(() => {
-      broadcastBusinessEmployeesUpdate(updatedBusiness, player)
-    }, 0)
-
     return updatedBusiness
   })
 }
@@ -183,9 +134,21 @@ export function handleUpdateEmployeeInBusiness(
   businessId: string,
   employeeId: string,
   updates: Partial<Employee>,
+  approvedProposalId?: string,
 ) {
   const player = state.player
   if (!player) return
+  const business = player.businesses.find((item) => item.id === businessId)
+  if (!business) return
+  if (!canManageBusinessAction(business, player.id, state.businessProposals, approvedProposalId)) {
+    state.pushNotification({
+      message:
+        'Изменение сотрудников общего бизнеса требует доли больше 50% или одобренного предложения.',
+      title: 'Недостаточно прав',
+      type: 'error',
+    })
+    return
+  }
 
   updateBusinessInState(set, businessId, (b) => {
     const existingIndex = b.employees.findIndex((e) => e.id === employeeId)
@@ -202,10 +165,11 @@ export function handleUpdateEmployeeInBusiness(
       employees: updatedEmployees,
     }
 
-    // Call broadcast after update
-    setTimeout(() => {
-      broadcastBusinessEmployeesUpdate(updatedBusiness, player)
-    }, 0)
+    if (!approvedProposalId) {
+      setTimeout(() => {
+        broadcastBusinessEmployeesUpdate(updatedBusiness, player)
+      }, 0)
+    }
 
     return updatedBusiness
   })

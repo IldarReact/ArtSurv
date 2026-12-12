@@ -1,89 +1,63 @@
-# Business Gap Audit (Docs -> Core -> Slices -> UI)
+# Business Gap Audit
 
-This audit tracks mismatches between business requirements and implementation for the business module only.
+This audit compares the business contract with current core, multiplayer, and UI behavior.
 
-## Critical Gaps
+## Addressed in the current implementation
 
-## GAP-01: Partnership gating bypass via direct store actions
+### Shared online business state
 
-- Business risk: minor owners may bypass intended governance by calling low-level actions directly.
-- Evidence:
-  - UI uses guarded executor:
-    - `src/features/activities/work/business/business-management/hooks/use-business-actions/action-executor.ts`
-  - Core store actions still allow direct updates without ownership checks:
-    - `src/core/model/slices/activities/work/business/employees-slice.ts`
-    - `src/core/model/slices/activities/work/business/pricing-production-slice.ts`
-    - `src/core/model/slices/activities/work/business/core-business-slice.ts`
-- Priority: P0.
-- Fix point: enforce permission checks in domain/slice layer for write actions, not only in UI.
+- The host validates shared-business update payloads and sender identity before relaying them.
+- Majority ownership permits direct online changes; a 50/50 change requires a tracked, approved proposal. Assessment-only updates are limited to owners with a share.
+- Shared-business turn inputs combine each participating owner's roles, relevant skill levels, work intensity, and salary. Personal role effects and employment data remain local.
+- The largest-share partner supplies the canonical business result; player ID is the stable tie-break. Global business fields converge across partners.
+- Employee assessments are filtered at both update handling and room-turn commit.
 
-## GAP-02: Employee add path bypasses validation pipeline
+### Business cash settlement
 
-- Business risk: `addEmployeeToBusiness` can insert/replace employees without energy, budget, and max-employee checks.
-- Evidence:
-  - Validation exists in `handleHireEmployee`.
-  - `handleAddEmployeeToBusiness` writes employee list directly.
-  - Proposal approval path for hiring uses `addEmployeeToBusiness`.
-- Priority: P0.
-- Fix point: centralize validation and employee insertion in one guarded function used by direct and proposal flows.
+- Taxes are settled first, followed by existing aggregate arrears and current operating costs.
+- Unpaid ordinary costs add to arrears; tax default closes the business without tax debt.
+- Voluntary liquidation uses remaining value to pay arrears and writes off any unpaid balance.
+- Quarterly summary and UI include the arrears balance.
 
-## GAP-03: Fire path lacks strict target validation
+### Hiring and firing correctness
 
-- Business risk: firing a non-existing employee still emits success-like flow and may hide state inconsistencies.
-- Evidence:
-  - `handleFireEmployee` filters list and proceeds without explicit existence validation.
-- Priority: P1.
-- Fix point: require employee existence before mutation and notify on invalid target.
+- Employee insertion uses the hire validation pipeline.
+- Firing an unknown employee reports an error instead of silently appearing successful.
 
-## GAP-04: Lifecycle operations are not ownership-aware in core path
+### Local partnership write guards
 
-- Business risk: freeze/unfreeze/close operations can be triggered through core methods without explicit partnership policy checks.
-- Evidence:
-  - `lifecycle-management` UI currently triggers direct lifecycle methods.
-  - Core lifecycle handlers do not evaluate ownership matrix.
-- Priority: P0.
-- Fix point: route lifecycle through governance-aware action layer and enforce ownership in slice methods.
+- Direct pricing, production, lifecycle, branch, wallet, and employee write actions use the same majority-or-approved-proposal check.
+- Player role assignment and unassignment now use the same local ownership check.
+- An approval is only accepted for a pending proposal from another player partner. If application fails, the proposal returns to pending and the approver receives an error notification.
+- Unsupported or incomplete proposal operations are not marked as successfully applied.
 
-## GAP-05: Branch opening not linked to governance checks
+### Host business snapshot registry
 
-- Business risk: branch expansion may be applied directly even in cases requiring approval.
-- Evidence:
-  - `openBranch` exists as direct slice action.
-  - Proposal system supports branch/open_branch types, but direct path is still open.
-- Priority: P0.
-- Fix point: normalize branch opening through partnership-aware executor and backend checks.
+- The host maintains a business snapshot registry from its own state, player turn submissions, and `BUSINESS_SYNC` events.
+- Shared-business updates can now be authorized against a room snapshot even when the host is not itself a partner.
+- Snapshot entries are refreshed after authoritative business updates and cleared on room reset.
 
-## GAP-06: Wallet-affecting operations not uniformly guarded
+## Remaining gaps and limitations
 
-- Business risk: money-impacting actions can diverge in validation and rights handling.
-- Evidence:
-  - Wallet deposit and fund collection are implemented via different paths.
-  - Fund collection uses proposal logic in one path, direct state update in another.
-- Priority: P1.
-- Fix point: unify wallet mutation policy and event sync for all ownership scenarios.
+### GAP-01: Governance coverage still needs a complete matrix
 
-## GAP-07: Financial determinism is implicit, not asserted at module boundary
+- The main direct business writes and proposal approvals have store-level guards, but not every action has majority/equal/minority regression coverage.
+- Role assignment and legal-case decisions follow their own role/employee permission rules; their relationship to partnership voting remains unspecified.
+- Follow-up: complete the per-action test matrix and define which non-owner roles may perform shared-business operations.
 
-- Business risk: financial regressions can slip through if deterministic contract is not tested across combined inputs.
-- Evidence:
-  - Existing business tests validate pieces.
-  - Missing explicit cross-scenario matrix tying price/quantity/staffing to expected net-profit direction.
-- Priority: P1.
-- Fix point: add matrix-based integration tests for financial direction and invariants.
+### GAP-03: Room-turn performance is not benchmarked
 
-## GAP-08: UI transparency for blocked actions is inconsistent by action type
+- The host waits for all active player submissions and processes each player's personal turn. Shared-business inputs and final outcomes converge, but the full room-turn processor still runs per participant.
+- A functional 10-player batch test exists; it is not a performance benchmark and does not establish a safe player limit.
+- Follow-up: benchmark realistic 10+ player rooms and profile business-heavy saves before publishing a capacity guarantee.
 
-- Business risk: players can experience denied operations without clear reason for every workflow.
-- Evidence:
-  - Permission messaging is solid for price/hiring actions.
-  - Lifecycle/branch/deposit visibility and denial reasons are less standardized.
-- Priority: P1.
-- Fix point: unify error/success notification contract for all business action families.
+### GAP-04: Governance coverage for every operation needs expansion
 
-## Remediation Order
+- Price, quantity, auto-purchase, lifecycle, branch, employee, and wallet-affecting writes have explicit local checks or proposal gating.
+- The regression matrix is not yet complete for every operation and ownership category.
+- Follow-up: test majority, equal-share approved, equal-share pending, and minority cases for every write action.
 
-1. Close governance bypasses for all write actions (GAP-01/04/05).
-2. Harden hiring/firing validation path (GAP-02/03).
-3. Align money mutation flows and partnership sync (GAP-06).
-4. Add deterministic financial regression matrix (GAP-07).
-5. Standardize UX feedback for blocked/approved actions (GAP-08).
+## Verification
+
+- `pnpm typecheck`
+- Focused tests for room-turn coordination, combined partner roles/salaries, 10-player batching, business update permissions, arrears settlement, pricing permissions, lifecycle, and partnership behavior.

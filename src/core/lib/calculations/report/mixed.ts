@@ -1,66 +1,26 @@
-import type { QuarterlyReport, IncomeBreakdown, Player } from '@/core/types'
+import type { QuarterlyReport, IncomeBreakdown } from '@/core/types'
 
 import { sanitizeNumber } from '../financial-helpers'
 import { getInflatedPrice } from '../price-helpers'
+import { calculatePaidBusinessSalary } from './business-salary'
 import { assembleQuarterlyReport } from './report-utils'
 import {
   BASE_MONTHLY_LIFESTYLE_COST,
-  DEFAULT_PLAYER_SHARE,
   MONTHS_IN_QUARTER,
   PERCENT_DIVISOR,
   type QuarterlyReportParams,
 } from './report.types'
 
 /**
- * Helper to calculate salary from businesses.
- */
-function calculateBusinessSalary(player: Player): number {
-  let salary = 0
-  for (const b of player.businesses) {
-    const pEmp = b.playerEmployment
-    if (pEmp) {
-      salary += Math.round(sanitizeNumber(pEmp.salary))
-    }
-  }
-  return salary
-}
-
-/**
  * Calculates business financial data for the quarterly report.
  */
 function calculateBusinessData(params: QuarterlyReportParams) {
-  const { businessFinancialsOverride, player } = params
-  let businessRevenue = 0
-  let businessExpenses = 0
-  let businessTaxes = 0
-  let businessSalary = 0
-
-  if (businessFinancialsOverride) {
-    businessRevenue = sanitizeNumber(businessFinancialsOverride.income)
-    businessExpenses = sanitizeNumber(businessFinancialsOverride.expenses)
-    businessTaxes = sanitizeNumber(businessFinancialsOverride.taxes)
-    businessSalary = calculateBusinessSalary(player)
-  } else {
-    for (const b of player.businesses) {
-      const sharePct = typeof b.playerShare === 'number' ? b.playerShare : DEFAULT_PLAYER_SHARE
-      const shareFactor = Math.max(0, Math.min(DEFAULT_PLAYER_SHARE, sharePct)) / PERCENT_DIVISOR
-
-      businessRevenue += Math.round(sanitizeNumber(b.quarterlyIncome) * shareFactor)
-      businessExpenses += Math.round(sanitizeNumber(b.quarterlyExpenses) * shareFactor)
-      businessTaxes += Math.round(sanitizeNumber(b.quarterlyTax) * shareFactor)
-
-      const pEmp = b.playerEmployment
-      if (pEmp) {
-        businessSalary += Math.round(sanitizeNumber(pEmp.salary))
-      }
-    }
-  }
-
+  const override = params.businessFinancialsOverride
   return {
-    businessExpenses,
-    businessRevenue,
-    businessSalary,
-    businessTaxes,
+    businessExpenses: override ? override.expenses : 0,
+    businessRevenue: override ? override.income : 0,
+    businessSalary: calculatePaidBusinessSalary(params.player),
+    businessTaxes: override ? override.taxes : 0,
   }
 }
 

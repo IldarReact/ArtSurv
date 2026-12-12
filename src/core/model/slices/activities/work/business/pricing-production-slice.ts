@@ -1,39 +1,56 @@
 import { canChangePrice, syncPriceToNetwork } from '@/core/lib/business/business-network'
+import { canManageBusinessAction } from '@/core/lib/business/partnership-permissions'
+import { broadcastBusinessUpdate } from '@/core/lib/multiplayer/broadcast-utils'
+import type { Player } from '@/core/types'
 import type { Business } from '@/core/types/business.types'
 
 import type { GameStateCreator } from '../../../types'
 import type { PricingProductionSlice } from '../../../types/business.types'
 
+function canEditBusinessDirectly(
+  business: Business,
+  player: Player,
+  proposals: Parameters<typeof canManageBusinessAction>[2],
+  approvedProposalId?: string,
+): boolean {
+  return canManageBusinessAction(business, player.id, proposals, approvedProposalId)
+}
+
 export const createPricingProductionSlice: GameStateCreator<PricingProductionSlice> = (
   set,
   get,
 ) => ({
-  changePrice: (businessId: string, newPrice: number) => {
+  changePrice: (businessId: string, newPrice: number, approvedProposalId?: string) => {
     const state = get()
-    if (!state.player) return
+    const player = state.player
+    if (!player) return
 
     // Clamp price between 1 and 10
     const MIN_PRICE = 1
     const MAX_PRICE = 10
     const clampedPrice = Math.max(MIN_PRICE, Math.min(MAX_PRICE, Math.round(newPrice)))
 
-    const business = state.player.businesses.find((b) => b.id === businessId)
+    const business = player.businesses.find((b) => b.id === businessId)
     if (!business) return
+    if (!canEditBusinessDirectly(business, player, state.businessProposals, approvedProposalId)) {
+      state.pushNotification({
+        message: 'Для изменения цены требуется доля больше 50%; отправьте предложение партнёру.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     if (!canChangePrice(business)) {
       return
     }
 
-    let updatedBusinesses = state.player.businesses
+    let updatedBusinesses = player.businesses
 
     if (business.networkId) {
-      updatedBusinesses = syncPriceToNetwork(
-        state.player.businesses,
-        business.networkId,
-        clampedPrice,
-      )
+      updatedBusinesses = syncPriceToNetwork(player.businesses, business.networkId, clampedPrice)
     } else {
-      updatedBusinesses = state.player.businesses.map((b) =>
+      updatedBusinesses = player.businesses.map((b) =>
         b.id === businessId ? { ...b, price: clampedPrice } : b,
       )
     }
@@ -71,17 +88,43 @@ export const createPricingProductionSlice: GameStateCreator<PricingProductionSli
     state.updatePlayer((_prev) => ({
       businesses: updatedBusinesses,
     }))
+
+    if (!approvedProposalId) {
+      updatedBusinesses
+        .filter((item) =>
+          business.networkId ? item.networkId === business.networkId : item.id === businessId,
+        )
+        .forEach((item) => {
+          broadcastBusinessUpdate(item, player, {
+            inventory: { pricePerUnit: item.inventory.pricePerUnit },
+            price: item.price,
+          })
+        })
+    }
   },
 
-  setAutoPurchase: (businessId: string, amount: number) => {
+  setAutoPurchase: (businessId: string, amount: number, approvedProposalId?: string) => {
     const state = get()
-    if (!state.player) return
+    const player = state.player
+    if (!player) return
+    const business = player.businesses.find((item) => item.id === businessId)
+    if (!business) return
+    if (!canEditBusinessDirectly(business, player, state.businessProposals, approvedProposalId)) {
+      state.pushNotification({
+        message:
+          'Для изменения объёма закупки требуется доля больше 50%; отправьте предложение партнёру.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     state.updatePlayer((prev) => ({
       businesses: prev.businesses.map((b) =>
         b.id === businessId
           ? {
               ...b,
+              autoPurchaseAmount: amount,
               inventory: {
                 ...b.inventory,
                 autoPurchaseAmount: amount,
@@ -90,14 +133,31 @@ export const createPricingProductionSlice: GameStateCreator<PricingProductionSli
           : b,
       ),
     }))
+    const updatedBusiness = get().player?.businesses.find((item) => item.id === businessId)
+    if (updatedBusiness && !approvedProposalId) {
+      broadcastBusinessUpdate(updatedBusiness, player, {
+        autoPurchaseAmount: amount,
+        inventory: { autoPurchaseAmount: amount },
+      })
+    }
   },
 
-  setQuantity: (businessId: string, newQuantity: number) => {
+  setQuantity: (businessId: string, newQuantity: number, approvedProposalId?: string) => {
     const state = get()
-    if (!state.player) return
+    const player = state.player
+    if (!player) return
 
-    const business = state.player.businesses.find((b) => b.id === businessId)
+    const business = player.businesses.find((b) => b.id === businessId)
     if (!business) return
+    if (!canEditBusinessDirectly(business, player, state.businessProposals, approvedProposalId)) {
+      state.pushNotification({
+        message:
+          'Для изменения объёма производства требуется доля больше 50%; отправьте предложение партнёру.',
+        title: 'Недостаточно прав',
+        type: 'error',
+      })
+      return
+    }
 
     if (business.isServiceBased) {
       state.pushNotification({
@@ -108,7 +168,7 @@ export const createPricingProductionSlice: GameStateCreator<PricingProductionSli
       return
     }
 
-    const updatedBusinesses = state.player.businesses.map((b) =>
+    const updatedBusinesses = player.businesses.map((b) =>
       b.id === businessId ? { ...b, quantity: Math.max(0, Math.round(newQuantity)) } : b,
     )
 
@@ -120,5 +180,11 @@ export const createPricingProductionSlice: GameStateCreator<PricingProductionSli
           }
         : null,
     }))
+    const updatedBusiness = get().player?.businesses.find((item) => item.id === businessId)
+    if (updatedBusiness && !approvedProposalId) {
+      broadcastBusinessUpdate(updatedBusiness, player, {
+        quantity: updatedBusiness.quantity,
+      })
+    }
   },
 })

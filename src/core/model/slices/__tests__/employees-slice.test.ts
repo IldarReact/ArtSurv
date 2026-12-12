@@ -389,4 +389,44 @@ describe('employees-slice', () => {
       }),
     )
   })
+
+  it('blocks direct employee insertion by an equal-share partner', () => {
+    const pushNotification = vi.fn()
+    const updatePlayer = vi.fn()
+    const business = {
+      id: 'shared-business',
+      partners: [
+        { id: 'player_1', share: 50, type: 'player' },
+        { id: 'player_2', share: 50, type: 'player' },
+      ],
+      playerShare: 50,
+    }
+    const state = {
+      businessProposals: [],
+      player: {
+        businesses: [business],
+        id: 'player_1',
+        name: 'Player 1',
+      },
+      pushNotification,
+      updatePlayer,
+    } as unknown as LocalGameState
+    const get = () => state
+    const set = vi.fn()
+    const empSlice = createEmployeesSlice(
+      set as unknown as Parameters<typeof createEmployeesSlice>[0],
+      get as unknown as Parameters<typeof createEmployeesSlice>[1],
+      {} as unknown as Parameters<typeof createEmployeesSlice>[2],
+    ) as BusinessSlice
+
+    empSlice.addEmployeeToBusiness('shared-business', 'Unauthorised hire', 'worker', 500)
+
+    expect(updatePlayer).not.toHaveBeenCalled()
+    expect(pushNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Недостаточно прав',
+        type: 'error',
+      }),
+    )
+  })
 })

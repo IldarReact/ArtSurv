@@ -59,7 +59,8 @@
     "reqs",
     "priceable",
     "Palmtree",
-    "opex"
+    "opex",
+    "debuff"
   ],
   "ignoreRegExpList": ["[а-яА-ЯёЁ]+"],
   "ignorePaths": [

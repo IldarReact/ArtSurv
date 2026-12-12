@@ -15,6 +15,19 @@ export const businessStep: TurnStep = (ctx, state) => {
   state.player.personal.skills = res.updatedSkills
 
   for (const business of res.updatedBusinesses) {
+    if (business.closedAtTurn === ctx.turn) {
+      state.lifeEvents.push({
+        amount: business.lastQuarterSummary?.unpaidTax ?? 0,
+        category: 'work',
+        entityName: business.name,
+        gainOrLoss: business.lastQuarterSummary?.netProfit ?? 0,
+        id: `business_closed_${business.id}_${String(ctx.turn)}`,
+        kind: 'business_closed',
+        turn: ctx.turn,
+        year: ctx.year,
+      })
+    }
+
     if (business.state !== 'active') continue
 
     const profit =

@@ -3,6 +3,7 @@ export {
   getPlayerRoleBusinessImpact,
   getSingleRoleImpact,
   getPlayerRoleSkillGrowth,
+  getPlayerWorkIntensityModifiers,
 } from './roles/role-effects'
 export {
   getEffectiveMaxEmployees,

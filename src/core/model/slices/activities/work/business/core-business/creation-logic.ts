@@ -5,6 +5,7 @@ import {
   addBranchToNetwork,
   updateNetworkBonuses,
 } from '@/core/lib/business/business-network'
+import { canManageBusinessAction } from '@/core/lib/business/partnership-permissions'
 import type { Business } from '@/core/types'
 
 import type { GameStore } from '../../../../types'
@@ -123,12 +124,29 @@ export const handleOpenBranch = (
   get: () => GameStore,
   set: (patch: Partial<GameStore>) => void,
   sourceBusinessId: string,
+  approvedProposalId?: string,
 ) => {
   const state = get()
   if (!state.player) return
 
   const sourceBusiness = state.player.businesses.find((b: Business) => b.id === sourceBusinessId)
   if (!sourceBusiness) return
+  if (
+    !canManageBusinessAction(
+      sourceBusiness,
+      state.player.id,
+      state.businessProposals,
+      approvedProposalId,
+    )
+  ) {
+    state.pushNotification({
+      message:
+        'Открытие филиала общего бизнеса требует доли больше 50% или одобренного предложения.',
+      title: 'Недостаточно прав',
+      type: 'error',
+    })
+    return
+  }
 
   const branchCost = sourceBusiness.initialCost
 

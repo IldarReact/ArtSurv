@@ -15,6 +15,9 @@ export function QuarterlySummary({ formatCurrency, lastQuarterSummary }: Quarter
 
   const summary = lastQuarterSummary
     ? {
+        arrearsAdded: sanitize(lastQuarterSummary.arrearsAdded),
+        arrearsAfter: sanitize(lastQuarterSummary.arrearsAfter),
+        arrearsPaid: sanitize(lastQuarterSummary.arrearsPaid),
         expenses: sanitize(lastQuarterSummary.expenses),
         expensesBreakdown: lastQuarterSummary.expensesBreakdown,
         netProfit: sanitize(lastQuarterSummary.netProfit),
@@ -59,6 +62,22 @@ export function QuarterlySummary({ formatCurrency, lastQuarterSummary }: Quarter
                 -${formatCurrency(summary.taxes)}
               </span>
             </div>
+            {(summary.arrearsAdded > 0 || summary.arrearsPaid > 0 || summary.arrearsAfter > 0) && (
+              <div className="flex flex-col">
+                <span className="text-[10px] text-white/40 uppercase">Долг бизнеса</span>
+                <span className="text-sm font-semibold text-amber-300">
+                  Остаток: ${formatCurrency(summary.arrearsAfter)}
+                </span>
+                {(summary.arrearsAdded > 0 || summary.arrearsPaid > 0) && (
+                  <span className="text-[9px] text-white/50">
+                    {summary.arrearsPaid > 0 &&
+                      `Погашено: $${formatCurrency(summary.arrearsPaid)} `}
+                    {summary.arrearsAdded > 0 &&
+                      `Новый долг: $${formatCurrency(summary.arrearsAdded)}`}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="flex flex-col">
               <span className="text-[10px] text-white/40 uppercase">Расходы (всего)</span>
               <span className="text-sm font-semibold text-rose-400">

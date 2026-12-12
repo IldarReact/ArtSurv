@@ -4,6 +4,7 @@ export type LifeEventKind =
   | 'asset_purchased'
   | 'asset_sold'
   | 'business_quarter'
+  | 'business_closed'
   | 'child_born'
   | 'course_completed'
   | 'family_member_added'

@@ -16,6 +16,7 @@ export interface OnlinePlayer {
   isLocal: boolean
   isReady: boolean
   name: string
+  playerId: string | null
   selectedCountryId: string
   selectedArchetype: string | null
   turnReady: boolean

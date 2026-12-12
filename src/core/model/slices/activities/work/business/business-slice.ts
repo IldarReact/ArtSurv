@@ -1,11 +1,28 @@
 import type { GameStateCreator, BusinessSlice } from '../../../types'
+import { handleResolveBusinessLegalCase } from './employees/quality-logic'
 
 export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) => ({
   // Delegated to `employees-slice`
-  addEmployeeToBusiness: (businessId, employeeName, role, salary, playerId, extraData) => {
+  addEmployeeToBusiness: (
+    businessId,
+    employeeName,
+    role,
+    salary,
+    playerId,
+    extraData,
+    approvedProposalId,
+  ) => {
     const s = get()
     if (typeof s.addEmployeeToBusiness === 'function') {
-      s.addEmployeeToBusiness(businessId, employeeName, role, salary, playerId, extraData)
+      s.addEmployeeToBusiness(
+        businessId,
+        employeeName,
+        role,
+        salary,
+        playerId,
+        extraData,
+        approvedProposalId,
+      )
     }
   },
 
@@ -32,17 +49,17 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
   },
 
   // Delegated to `pricing-production-slice`
-  changePrice: (businessId, newPrice) => {
+  changePrice: (businessId, newPrice, approvedProposalId) => {
     const s = get()
     if (typeof s.changePrice === 'function') {
-      s.changePrice(businessId, newPrice)
+      s.changePrice(businessId, newPrice, approvedProposalId)
     }
   },
 
-  closeBusiness: (businessId) => {
+  closeBusiness: (businessId, approvedProposalId) => {
     const s = get()
     if (typeof s.closeBusiness === 'function') {
-      s.closeBusiness(businessId)
+      s.closeBusiness(businessId, approvedProposalId)
     }
   },
 
@@ -54,17 +71,17 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
   },
 
   // Delegated to `employees-slice`
-  fireEmployee: (businessId, employeeId) => {
+  fireEmployee: (businessId, employeeId, approvedProposalId) => {
     const s = get()
     if (typeof s.fireEmployee === 'function') {
-      s.fireEmployee(businessId, employeeId)
+      s.fireEmployee(businessId, employeeId, approvedProposalId)
     }
   },
 
-  freezeBusiness: (businessId) => {
+  freezeBusiness: (businessId, approvedProposalId) => {
     const s = get()
     if (typeof s.freezeBusiness === 'function') {
-      s.freezeBusiness(businessId)
+      s.freezeBusiness(businessId, approvedProposalId)
     }
   },
 
@@ -99,10 +116,10 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
     }
   },
 
-  openBranch: (sourceBusinessId) => {
+  openBranch: (sourceBusinessId, approvedProposalId) => {
     const s = get()
     if (typeof s.openBranch === 'function') {
-      s.openBranch(sourceBusinessId)
+      s.openBranch(sourceBusinessId, approvedProposalId)
     }
   },
 
@@ -120,11 +137,15 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
     }
   },
 
+  resolveBusinessLegalCase: (businessId, qualityId, strategy) => {
+    handleResolveBusinessLegalCase(get(), set, businessId, qualityId, strategy)
+  },
+
   // Delegated to `pricing-production-slice`
-  setAutoPurchase: (businessId, amount) => {
+  setAutoPurchase: (businessId, amount, approvedProposalId) => {
     const s = get()
     if (typeof s.setAutoPurchase === 'function') {
-      s.setAutoPurchase(businessId, amount)
+      s.setAutoPurchase(businessId, amount, approvedProposalId)
     }
   },
 
@@ -136,17 +157,10 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
   },
 
   // Delegated to `employees-slice`
-  setPlayerEmploymentEffort: (businessId, effortPercent) => {
-    const s = get()
-    if (typeof s.setPlayerEmploymentEffort === 'function') {
-      s.setPlayerEmploymentEffort(businessId, effortPercent)
-    }
-  },
-
-  setPlayerEmploymentSalary: (businessId, salary) => {
+  setPlayerEmploymentSalary: (businessId, salary, approvedProposalId) => {
     const s = get()
     if (typeof s.setPlayerEmploymentSalary === 'function') {
-      s.setPlayerEmploymentSalary(businessId, salary)
+      s.setPlayerEmploymentSalary(businessId, salary, approvedProposalId)
     }
   },
 
@@ -166,14 +180,29 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
     }
   },
 
-  // ✅ Multiplayer Actions implementation
+  setPlayerWorkIntensity: (businessId, intensity) => {
+    const s = get()
+    if (typeof s.setPlayerWorkIntensity === 'function') {
+      s.setPlayerWorkIntensity(businessId, intensity)
+    }
+  },
 
   // Delegated to `pricing-production-slice`
-  setQuantity: (businessId, newQuantity) => {
+  setQuantity: (businessId, newQuantity, approvedProposalId) => {
     const s = get()
     if (typeof s.setQuantity === 'function') {
-      s.setQuantity(businessId, newQuantity)
+      s.setQuantity(businessId, newQuantity, approvedProposalId)
     }
+  },
+
+  // ✅ Multiplayer Actions implementation
+
+  studyEmployee: (businessId, employeeId, precision) => {
+    const s = get()
+    if (typeof s.studyEmployee === 'function') {
+      return s.studyEmployee(businessId, employeeId, precision)
+    }
+    return null
   },
 
   unassignPlayerRole: (businessId, role) => {
@@ -183,18 +212,18 @@ export const createBusinessSlice: GameStateCreator<BusinessSlice> = (set, get) =
     }
   },
 
-  unfreezeBusiness: (businessId) => {
+  unfreezeBusiness: (businessId, approvedProposalId) => {
     const s = get()
     if (typeof s.unfreezeBusiness === 'function') {
-      s.unfreezeBusiness(businessId)
+      s.unfreezeBusiness(businessId, approvedProposalId)
     }
   },
 
   // Delegated to `employees-slice`
-  updateEmployeeInBusiness: (businessId, employeeId, updates) => {
+  updateEmployeeInBusiness: (businessId, employeeId, updates, approvedProposalId) => {
     const s = get()
     if (typeof s.updateEmployeeInBusiness === 'function') {
-      s.updateEmployeeInBusiness(businessId, employeeId, updates)
+      s.updateEmployeeInBusiness(businessId, employeeId, updates, approvedProposalId)
     }
   },
 })

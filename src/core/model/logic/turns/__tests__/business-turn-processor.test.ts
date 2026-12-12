@@ -133,4 +133,22 @@ describe('business-turn-processor', () => {
 
     randomSpy.mockRestore()
   })
+
+  it.each([
+    ['light', 15],
+    ['balanced', 20],
+    ['hard', 25],
+  ] as const)('creates role skill progress at %s work intensity', (intensity, expectedProgress) => {
+    const biz = createMockBusiness(`biz-skill-${intensity}`)
+    biz.playerRoles = { managerialRoles: ['manager'], operationalRole: null }
+    biz.playerWorkIntensity = intensity
+
+    const result = processBusinessTurn([biz], [], 1, 2025)
+    const managementSkill = result.updatedSkills.find((skill) => skill.name === 'Менеджмент')
+
+    expect(managementSkill).toMatchObject({
+      level: 0,
+      progress: expectedProgress,
+    })
+  })
 })

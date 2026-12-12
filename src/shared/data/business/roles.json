@@ -144,12 +144,111 @@
       "energy": -18,
       "sanity": -2
     },
-    "skillGrowth": null,
+    "skillGrowth": {
+      "name": "Производство",
+      "progressPerQuarter": 18
+    },
     "minSkillLevel": 0,
     "impactCoefficients": {
       "playerEfficiencyBase": 15,
       "staffEfficiencyBase": 5,
       "staffEfficiencyStarBonus": 0.3
+    }
+  },
+  "cook": {
+    "type": "operational",
+    "name": "Повар",
+    "description": "Готовит блюда, повышает качество и скорость обслуживания",
+    "playerEffects": {
+      "energy": -18,
+      "sanity": -2
+    },
+    "skillGrowth": {
+      "name": "Кулинария",
+      "progressPerQuarter": 20
+    },
+    "minSkillLevel": 1,
+    "impactCoefficients": {
+      "efficiencyBasePerLevel": 6,
+      "staffEfficiencyBase": 4,
+      "staffSalesBonus": 2,
+      "staffReputationBonus": 2
+    }
+  },
+  "warehouse": {
+    "type": "operational",
+    "name": "Склад",
+    "description": "Управляет запасами и договаривается с поставщиками",
+    "playerEffects": {
+      "energy": -14,
+      "sanity": -1
+    },
+    "skillGrowth": {
+      "name": "Логистика",
+      "progressPerQuarter": 20
+    },
+    "minSkillLevel": 1,
+    "impactCoefficients": {
+      "expenseReduction": 3,
+      "staffExpenseReduction": 3
+    }
+  },
+  "cleaner": {
+    "type": "operational",
+    "name": "Уборщик",
+    "description": "Поддерживает чистоту и привлекательность бизнеса",
+    "playerEffects": {
+      "energy": -12,
+      "sanity": -1
+    },
+    "skillGrowth": {
+      "name": "Уборка",
+      "progressPerQuarter": 18
+    },
+    "minSkillLevel": 1,
+    "impactCoefficients": {
+      "reputationBonus": 3,
+      "staffReputationBonus": 3
+    }
+  },
+  "ad_manager": {
+    "type": "managerial",
+    "name": "Менеджер по рекламе",
+    "description": "Планирует рекламные кампании и привлекает клиентов",
+    "playerEffects": {
+      "energy": -12,
+      "sanity": -1
+    },
+    "skillGrowth": {
+      "name": "Маркетинг",
+      "progressPerQuarter": 20
+    },
+    "minSkillLevel": 1,
+    "impactCoefficients": {
+      "salesBonus": 8,
+      "reputationBonus": 5,
+      "staffSalesBonus": 8,
+      "staffReputationBonus": 5
+    }
+  },
+  "content_creator": {
+    "type": "managerial",
+    "name": "Контент-мейкер",
+    "description": "Создаёт контент и повышает узнаваемость бренда",
+    "playerEffects": {
+      "energy": -10,
+      "sanity": -1
+    },
+    "skillGrowth": {
+      "name": "Создание контента",
+      "progressPerQuarter": 18
+    },
+    "minSkillLevel": 1,
+    "impactCoefficients": {
+      "salesBonus": 5,
+      "reputationBonus": 7,
+      "staffSalesBonus": 5,
+      "staffReputationBonus": 7
     }
   }
 }
