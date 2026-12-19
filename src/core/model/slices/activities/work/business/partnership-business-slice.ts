@@ -16,6 +16,7 @@ import type {
   PartnershipBusinessSlice,
   BusinessChangeProposal,
 } from './partnership-business-slice.types'
+import { syncBusinessSnapshotsToPartners } from './partnership/business-sync'
 import { createPartnershipHandlers } from './partnership/partnership-handlers'
 import { applyProposal } from './partnership/proposal-applier'
 import { handleProposeBusinessChange } from './partnership/propose-logic'
@@ -66,6 +67,9 @@ export const createPartnershipBusinessSlice: StateCreator<
         return
       }
 
+      const existingBusinesses = new Map(
+        state.player.businesses.map((item) => [item.id, item] as const),
+      )
       set((currentState) => ({
         businessProposals: currentState.businessProposals.map((item) =>
           item.id === proposalId ? { ...item, status: 'approved' as const } : item,
@@ -93,6 +97,24 @@ export const createPartnershipBusinessSlice: StateCreator<
       }
       state = get()
       if (!state.player) return
+
+      if (
+        approvedProposal.changeType === 'open_branch' ||
+        approvedProposal.changeType === 'branch'
+      ) {
+        const newBranches = state.player.businesses.filter(
+          (item) => !existingBusinesses.has(item.id),
+        )
+        const branchNetworks = new Set(
+          newBranches.flatMap((item) => (item.networkId ? [item.networkId] : [])),
+        )
+        const businessesToSync = state.player.businesses.filter(
+          (item) =>
+            !existingBusinesses.has(item.id) ||
+            (item.networkId && branchNetworks.has(item.networkId)),
+        )
+        syncBusinessSnapshotsToPartners(businessesToSync, [business], state.player.id)
+      }
 
       // Отправляем событие инициатору об одобрении
       broadcastEvent({

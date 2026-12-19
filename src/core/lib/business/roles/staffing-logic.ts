@@ -58,11 +58,7 @@ export function checkMinimumStaffing(business: Business): {
 
   const workerCount =
     business.employees.filter((e) => e.role === 'worker').length +
-    (business.sharedPartnerRoles
-      ? business.sharedPartnerRoles.filter((partner) => partner.roles.includes('worker')).length
-      : business.playerRoles.operationalRole === 'worker'
-        ? 1
-        : 0)
+    (business.playerRoles.operationalRole === 'worker' ? 1 : 0)
   const isBelowMinimumStaffing = totalEmployees < minEmployees
   if (isBelowMinimumStaffing && !missingRoles.includes('worker')) {
     missingRoles.push('worker')

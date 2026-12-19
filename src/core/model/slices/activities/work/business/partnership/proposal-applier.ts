@@ -1,9 +1,25 @@
 import { getPlayerShare } from '@/core/lib/business/partnership-permissions'
-import type { Business, EmployeeRole, EmployeeStars } from '@/core/types/business.types'
+import type { Business, Employee, EmployeeRole, EmployeeStars } from '@/core/types/business.types'
 import type { BusinessUpdateChanges } from '@/core/types/events.types'
 
 import type { GameStore } from '../../../../types'
 import type { BusinessChangeProposal } from '../partnership-business-slice.types'
+
+function getBusiness(state: GameStore, businessId: string): Business | undefined {
+  return state.player?.businesses.find((business) => business.id === businessId)
+}
+
+function matchesEmployeeUpdates(
+  employee: Employee | undefined,
+  updates: Partial<Pick<Employee, 'role' | 'salary' | 'stars'>>,
+): boolean {
+  return (
+    employee !== undefined &&
+    (updates.role === undefined || employee.role === updates.role) &&
+    (updates.salary === undefined || employee.salary === updates.salary) &&
+    (updates.stars === undefined || employee.stars === updates.stars)
+  )
+}
 
 function applyPriceChange(
   state: GameStore,
@@ -84,17 +100,31 @@ export function applyProposal(
   }
 
   switch (changeType) {
-    case 'price':
+    case 'price': {
       if (typeof data.newPrice !== 'number') return null
       applyPriceChange(state, businessId, data.newPrice, proposal.id)
+      const expectedPrice =
+        typeof state.changePrice === 'function'
+          ? Math.max(1, Math.min(10, Math.round(data.newPrice)))
+          : data.newPrice
+      if (getBusiness(state, businessId)?.price !== expectedPrice) return null
       approveAndSet(() => ({}))
       return { price: data.newPrice }
+    }
 
-    case 'quantity':
+    case 'quantity': {
       if (typeof data.newQuantity !== 'number') return null
       applyQuantityChange(state, businessId, data.newQuantity, proposal.id)
+      const expectedQuantity =
+        typeof state.setQuantity === 'function'
+          ? Math.max(0, Math.round(data.newQuantity))
+          : data.newQuantity
+      if (getBusiness(state, businessId)?.quantity !== expectedQuantity) {
+        return null
+      }
       approveAndSet(() => ({}))
       return { quantity: data.newQuantity }
+    }
 
     case 'fund_collection':
       return handleFundCollection(state, business, data, approveAndSet)
@@ -113,13 +143,16 @@ export function applyProposal(
       return handleEmployeePromotion(state, businessId, data, proposal, approveAndSet)
 
     case 'freeze':
+      if (business.state === 'frozen') return null
       state.freezeBusiness(businessId, proposal.id)
+      if (getBusiness(state, businessId)?.state !== 'frozen') return null
       approveAndSet(() => ({}))
       return { state: 'frozen' }
 
     case 'unfreeze': {
+      if (business.state !== 'frozen') return null
       state.unfreezeBusiness(businessId, proposal.id)
-      const unfrozenBusiness = state.player.businesses.find((item) => item.id === businessId)
+      const unfrozenBusiness = getBusiness(state, businessId)
       if (unfrozenBusiness?.state !== 'opening') return null
       approveAndSet(() => ({}))
       return {
@@ -133,6 +166,14 @@ export function applyProposal(
     case 'auto_purchase':
       if (data.autoPurchaseAmount !== undefined) {
         applyAutoPurchase(state, businessId, data.autoPurchaseAmount ?? 0, proposal.id)
+        const updatedBusiness = getBusiness(state, businessId)
+        if (
+          !updatedBusiness ||
+          updatedBusiness.autoPurchaseAmount !== data.autoPurchaseAmount ||
+          updatedBusiness.inventory.autoPurchaseAmount !== data.autoPurchaseAmount
+        ) {
+          return null
+        }
         approveAndSet(() => ({}))
         return { autoPurchaseAmount: data.autoPurchaseAmount }
       }
@@ -146,19 +187,34 @@ export function applyProposal(
         { salary: data.employeeSalary },
         proposal.id,
       )
+      if (
+        !matchesEmployeeUpdates(
+          getBusiness(state, businessId)?.employees.find(
+            (employee) => employee.id === data.employeeId,
+          ),
+          { salary: data.employeeSalary },
+        )
+      ) {
+        return null
+      }
       approveAndSet(() => ({}))
       return {}
 
     case 'open_branch':
     case 'branch':
       if (typeof state.openBranch !== 'function') return null
-      state.openBranch(businessId, proposal.id)
+      {
+        const businessIds = new Set(state.player.businesses.map((item) => item.id))
+        state.openBranch(businessId, proposal.id)
+        if (!state.player.businesses.some((item) => !businessIds.has(item.id))) return null
+      }
       approveAndSet(() => ({}))
       return {}
 
     case 'close_business':
       if (typeof state.closeBusiness !== 'function') return null
       state.closeBusiness(businessId, proposal.id)
+      if (getBusiness(state, businessId)) return null
       approveAndSet(() => ({}))
       return { isClosed: true }
 
@@ -180,12 +236,19 @@ function handleHireEmployee(
   data: BusinessChangeProposal['data'],
   proposal: BusinessChangeProposal,
   approveAndSet: (updateFn: (state: GameStore) => Partial<GameStore>) => void,
-): BusinessUpdateChanges {
+): BusinessUpdateChanges | null {
+  if (typeof data.employeeRole !== 'string') return null
+  const business = getBusiness(state, businessId)
+  if (!business) return null
+  const employeeIds = new Set(business.employees.map((employee) => employee.id))
+  const employeeName = data.employeeName ?? 'Unknown'
+  const employeeSalary = data.employeeSalary ?? 0
+
   state.addEmployeeToBusiness(
     businessId,
-    data.employeeName ?? 'Unknown',
+    employeeName,
     data.employeeRole as EmployeeRole,
-    data.employeeSalary ?? 0,
+    employeeSalary,
     data.isMe ? proposal.initiatorId : undefined,
     {
       assessment: data.employeeAssessment,
@@ -196,6 +259,18 @@ function handleHireEmployee(
     },
     proposal.id,
   )
+  const updatedBusiness = getBusiness(state, businessId)
+  const playerEmployeeId = data.isMe ? `player_${proposal.initiatorId}` : undefined
+  const employeeWasAdded = updatedBusiness?.employees.some(
+    (employee) =>
+      (playerEmployeeId
+        ? employee.id === playerEmployeeId
+        : !employeeIds.has(employee.id) &&
+          employee.name === employeeName &&
+          employee.salary === employeeSalary) && employee.role === data.employeeRole,
+  )
+  if (!employeeWasAdded) return null
+
   approveAndSet(() => ({}))
   return {}
 }
@@ -206,7 +281,9 @@ function handleChangeRole(
   data: BusinessChangeProposal['data'],
   proposal: BusinessChangeProposal,
   approveAndSet: (updateFn: (state: GameStore) => Partial<GameStore>) => void,
-): BusinessUpdateChanges {
+): BusinessUpdateChanges | null {
+  if (typeof data.employeeRole !== 'string') return null
+
   if (data.isMe) {
     state.addEmployeeToBusiness(
       businessId,
@@ -223,16 +300,37 @@ function handleChangeRole(
       },
       proposal.id,
     )
+    if (
+      !matchesEmployeeUpdates(
+        getBusiness(state, businessId)?.employees.find(
+          (employee) => employee.id === `player_${proposal.initiatorId}`,
+        ),
+        {
+          role: data.employeeRole as EmployeeRole,
+          salary: data.employeeSalary ?? 0,
+        },
+      )
+    ) {
+      return null
+    }
   } else if (data.employeeId) {
-    state.updateEmployeeInBusiness(
-      businessId,
-      data.employeeId,
-      {
-        role: data.employeeRole as EmployeeRole,
-        salary: data.employeeSalary,
-      },
-      proposal.id,
-    )
+    const employeeUpdates = {
+      role: data.employeeRole as EmployeeRole,
+      ...(data.employeeSalary !== undefined ? { salary: data.employeeSalary } : {}),
+    }
+    state.updateEmployeeInBusiness(businessId, data.employeeId, employeeUpdates, proposal.id)
+    if (
+      !matchesEmployeeUpdates(
+        getBusiness(state, businessId)?.employees.find(
+          (employee) => employee.id === data.employeeId,
+        ),
+        employeeUpdates,
+      )
+    ) {
+      return null
+    }
+  } else {
+    return null
   }
   approveAndSet(() => ({}))
   return {}
@@ -244,12 +342,28 @@ function handleFireEmployee(
   data: BusinessChangeProposal['data'],
   proposal: BusinessChangeProposal,
   approveAndSet: (updateFn: (state: GameStore) => Partial<GameStore>) => void,
-): BusinessUpdateChanges {
-  if (data.fireEmployeeId) {
-    if (data.isMe) {
-      state.leaveBusinessJob(businessId)
-    } else {
-      state.fireEmployee(businessId, data.fireEmployeeId, proposal.id)
+): BusinessUpdateChanges | null {
+  if (!data.fireEmployeeId) return null
+
+  if (data.isMe) {
+    if (!getBusiness(state, businessId)?.playerEmployment) return null
+    state.leaveBusinessJob(businessId)
+    if (getBusiness(state, businessId)?.playerEmployment) return null
+  } else {
+    if (
+      !getBusiness(state, businessId)?.employees.some(
+        (employee) => employee.id === data.fireEmployeeId,
+      )
+    ) {
+      return null
+    }
+    state.fireEmployee(businessId, data.fireEmployeeId, proposal.id)
+    if (
+      getBusiness(state, businessId)?.employees.some(
+        (employee) => employee.id === data.fireEmployeeId,
+      )
+    ) {
+      return null
     }
   }
   approveAndSet(() => ({}))
@@ -262,17 +376,21 @@ function handleEmployeePromotion(
   data: BusinessChangeProposal['data'],
   proposal: BusinessChangeProposal,
   approveAndSet: (updateFn: (state: GameStore) => Partial<GameStore>) => void,
-): BusinessUpdateChanges {
-  if (data.employeeId) {
-    state.updateEmployeeInBusiness(
-      businessId,
-      data.employeeId,
-      {
-        salary: data.newSalary,
-        stars: data.newStars as EmployeeStars,
-      },
-      proposal.id,
+): BusinessUpdateChanges | null {
+  if (!data.employeeId || (data.newSalary === undefined && data.newStars === undefined)) {
+    return null
+  }
+  const updates: Partial<Pick<Employee, 'salary' | 'stars'>> = {}
+  if (data.newSalary !== undefined) updates.salary = data.newSalary
+  if (data.newStars !== undefined) updates.stars = data.newStars as EmployeeStars
+  state.updateEmployeeInBusiness(businessId, data.employeeId, updates, proposal.id)
+  if (
+    !matchesEmployeeUpdates(
+      getBusiness(state, businessId)?.employees.find((employee) => employee.id === data.employeeId),
+      updates,
     )
+  ) {
+    return null
   }
   approveAndSet(() => ({}))
   return {}
@@ -285,6 +403,8 @@ function handleFundCollection(
   approveAndSet: (updateFn: (state: GameStore) => Partial<GameStore>) => void,
 ): BusinessUpdateChanges | null {
   const amount = data.collectionAmount ?? 0
+  if (!Number.isFinite(amount) || amount <= 0) return null
+
   const playerShare = getPlayerShare(business, state.player?.id ?? '')
   const PERCENT_MIN = 0
   const PERCENT_MAX = 100
@@ -314,8 +434,7 @@ function handleFundCollection(
     return {
       walletBalance: (business.walletBalance ?? 0) + contribution,
     }
-  } else {
-    approveAndSet(() => ({}))
-    return {}
   }
+
+  return null
 }

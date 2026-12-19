@@ -80,6 +80,47 @@ describe('canManageBusinessAction', () => {
     expect(canManageBusinessAction(business, 'owner-b')).toBe(false)
   })
 
+  it('does not let a minority owner use an approved proposal to write', () => {
+    const minorityBusiness = {
+      ...business,
+      partners: [
+        {
+          id: 'owner-a',
+          investedAmount: 0,
+          name: 'Owner A',
+          relation: 50,
+          share: 80,
+          type: 'player' as const,
+        },
+        {
+          id: 'owner-b',
+          investedAmount: 0,
+          name: 'Owner B',
+          relation: 50,
+          share: 20,
+          type: 'player' as const,
+        },
+      ],
+      playerShare: 20,
+    }
+
+    expect(
+      canManageBusinessAction(
+        minorityBusiness,
+        'owner-b',
+        [
+          {
+            businessId: business.id,
+            id: 'approved-proposal',
+            initiatorId: 'owner-a',
+            status: 'approved',
+          },
+        ],
+        'approved-proposal',
+      ),
+    ).toBe(false)
+  })
+
   it('does not treat a legacy partner business as fully owned when share data is absent', () => {
     const legacyBusiness = {
       ...business,

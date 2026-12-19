@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
+import { broadcastEvent } from '@/core/lib/multiplayer'
 import type { Player } from '@/core/types'
 import type { Business } from '@/core/types/business.types'
 import type { StatEffect } from '@/core/types/stats.types'
@@ -71,6 +72,7 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
 
     // Mock store
     store = {
+      addEmployeeToBusiness: vi.fn(),
       approveBusinessChange: vi.fn(),
       businessProposals: [],
       closeBusiness: vi.fn((businessId: string) => {
@@ -80,13 +82,26 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
       }),
       // We will overwrite these with the actual slice implementation
       freezeBusiness: vi.fn((businessId: string) => {
+        const business = store.player!.businesses.find((item) => item.id === businessId)
+        const compensation = business
+          ? business.employees.reduce((total, employee) => total + employee.salary, 0)
+          : 0
+        if (!store.performTransaction({ money: -compensation }, { title: 'Заморозка бизнеса' })) {
+          return
+        }
         store.updatePlayer((prev) => ({
           businesses: prev.businesses.map((b) =>
             b.id === businessId ? { ...b, state: 'frozen' as const } : b,
           ),
         }))
       }),
-      openBranch: vi.fn(),
+      openBranch: vi.fn((businessId: string) => {
+        const business = store.player!.businesses.find((item) => item.id === businessId)
+        if (!business || store.player!.stats.money < business.initialCost) return
+        store.updatePlayer((prev) => ({
+          businesses: [...prev.businesses, { ...business, id: `${business.id}_branch` }],
+        }))
+      }),
       performTransaction: (cost: StatEffect) => {
         if (cost.money && store.player!.stats.money + cost.money < 0) return false
         if (cost.money) {
@@ -345,6 +360,170 @@ describe('Partnership Business Slice - Comprehensive Actions', () => {
       expect(store.businessProposals[0].status).toBe('pending')
       expect(store.player!.businesses[0].walletBalance).toBeUndefined()
       expect(store.player!.stats.money).toBe(20000)
+      expect(store.pushNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Изменения не применены', type: 'error' }),
+      )
+    })
+
+    it('keeps a freeze proposal pending when employee compensation is unaffordable', () => {
+      mockBusiness.employees = [
+        {
+          avatar: '',
+          experience: 0,
+          humanTraits: [],
+          id: 'employee_1',
+          name: 'Employee',
+          productivity: 100,
+          role: 'worker',
+          salary: 50_000,
+          skills: { efficiency: 50 },
+          stars: 3,
+        },
+      ]
+      store.businessProposals = [
+        {
+          businessId: 'biz_123',
+          changeType: 'freeze',
+          createdAt: 1,
+          data: {},
+          id: 'proposal_1',
+          initiatorId: 'player_2',
+          initiatorName: 'Player 2',
+          status: 'pending',
+        },
+      ]
+
+      store.approveBusinessChange('proposal_1')
+
+      expect(store.businessProposals[0].status).toBe('pending')
+      expect(store.player!.businesses[0].state).toBe('active')
+      expect(store.pushNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Изменения не применены', type: 'error' }),
+      )
+    })
+
+    it('keeps a branch proposal pending when the branch is not created', () => {
+      mockBusiness.initialCost = 50_000
+      store.businessProposals = [
+        {
+          businessId: 'biz_123',
+          changeType: 'open_branch',
+          createdAt: 1,
+          data: {},
+          id: 'proposal_1',
+          initiatorId: 'player_2',
+          initiatorName: 'Player 2',
+          status: 'pending',
+        },
+      ]
+
+      store.approveBusinessChange('proposal_1')
+
+      expect(store.businessProposals[0].status).toBe('pending')
+      expect(store.player!.businesses).toHaveLength(1)
+      expect(store.pushNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Изменения не применены', type: 'error' }),
+      )
+    })
+
+    it('synchronizes a successfully created branch to every partner', () => {
+      mockBusiness.initialCost = 1_000
+      mockBusiness.partners = [
+        {
+          id: 'player_1',
+          investedAmount: 50_000,
+          name: 'Player 1',
+          relation: 100,
+          share: 50,
+          type: 'player',
+        },
+        {
+          id: 'player_2',
+          investedAmount: 40_000,
+          name: 'Player 2',
+          relation: 50,
+          share: 40,
+          type: 'player',
+        },
+        {
+          id: 'player_3',
+          investedAmount: 10_000,
+          name: 'Player 3',
+          relation: 50,
+          share: 10,
+          type: 'player',
+        },
+      ]
+      store.businessProposals = [
+        {
+          businessId: 'biz_123',
+          changeType: 'open_branch',
+          createdAt: 1,
+          data: {},
+          id: 'proposal_1',
+          initiatorId: 'player_2',
+          initiatorName: 'Player 2',
+          status: 'pending',
+        },
+      ]
+      store.player!.id = 'player_1'
+      store.openBranch = vi.fn((businessId: string) => {
+        const business = store.player!.businesses.find((item) => item.id === businessId)
+        if (!business) return
+        store.updatePlayer((prev) => ({
+          businesses: [...prev.businesses, { ...business, id: `${business.id}_branch` }],
+        }))
+      })
+
+      store.approveBusinessChange('proposal_1')
+
+      expect(store.businessProposals[0].status).toBe('approved')
+      expect(broadcastEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromPlayerId: 'player_1',
+          payload: expect.objectContaining({
+            business: expect.objectContaining({ id: 'biz_123_branch' }),
+            targetPlayerId: 'player_2',
+          }),
+          toPlayerId: 'player_2',
+          type: 'BUSINESS_SYNC',
+        }),
+      )
+      expect(broadcastEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromPlayerId: 'player_1',
+          payload: expect.objectContaining({
+            business: expect.objectContaining({ id: 'biz_123_branch' }),
+            targetPlayerId: 'player_3',
+          }),
+          toPlayerId: 'player_3',
+          type: 'BUSINESS_SYNC',
+        }),
+      )
+    })
+
+    it('keeps an employee proposal pending when employee insertion does not succeed', () => {
+      store.businessProposals = [
+        {
+          businessId: 'biz_123',
+          changeType: 'hire_employee',
+          createdAt: 1,
+          data: {
+            employeeName: 'New Hire',
+            employeeRole: 'worker',
+            employeeSalary: 1_000,
+          },
+          id: 'proposal_1',
+          initiatorId: 'player_2',
+          initiatorName: 'Player 2',
+          status: 'pending',
+        },
+      ]
+
+      store.approveBusinessChange('proposal_1')
+
+      expect(store.businessProposals[0].status).toBe('pending')
+      expect(store.player!.businesses[0].employees).toHaveLength(0)
       expect(store.pushNotification).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Изменения не применены', type: 'error' }),
       )

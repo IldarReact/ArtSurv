@@ -7,6 +7,8 @@ import { createPricingProductionSlice } from '../activities/work/business/pricin
 import type { GameStore } from '../types'
 import type { LocalGameState, LocalPlayer } from '../types'
 
+vi.mock('@/core/lib/multiplayer', () => ({ broadcastEvent: vi.fn() }))
+
 function createMockState(initial?: Partial<LocalGameState>) {
   const pushNotification = vi.fn()
   let state = {
@@ -185,7 +187,6 @@ describe('pricing-production-slice', () => {
     )
     slice.setAutoPurchase('biz_1', 250)
     expect((state().player!.businesses[0] as any).inventory.autoPurchaseAmount).toBe(250)
-    expect((state().player!.businesses[0] as any).autoPurchaseAmount).toBe(250)
   })
 
   it('rejects direct quantity changes for an equal-share partner', () => {

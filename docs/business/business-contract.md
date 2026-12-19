@@ -154,6 +154,7 @@ Excluded:
 - Legal-case details are not exposed in the general quality summary. A staffed lawyer enables the owner/manager to settle, defend, or delay the case.
 - Legal-case outcomes are recorded in business event history and synchronized to partners.
 - Business account settlement never goes below zero. Taxes are paid before other expenses; unpaid tax closes the business without creating debt.
+- Tax computed for the current quarter becomes payable in the next settlement; the current settlement pays the existing tax payable first.
 - After current taxes, available cash pays accumulated non-tax arrears before current operating costs. Unpaid ordinary costs add to the aggregate arrears balance.
 - Voluntary closure deducts arrears from liquidation proceeds; any unpaid remainder is written off.
 
@@ -193,7 +194,7 @@ Excluded:
 - The host validates update shape, connected sender identity, business presence, share threshold, and an approved 50/50 proposal before relaying a shared-business update.
 - A shared business present in multiple active player submissions uses one combined partner-role input: each partner's assigned roles, skill levels, work intensity, and salary are included once.
 - Personal role effects, role-driven skill progression, and player employment details remain local to each participant.
-- The partner with the largest share supplies the canonical shared-business outcome; ties are broken by player ID. Every participant receives that outcome while keeping their own personal business fields.
+- The room processor still processes each participant's turn separately. The partner with the largest share supplies the canonical shared-business outcome; ties are broken by player ID. Every participant receives that outcome while keeping their own personal business fields.
 - Employee assessments are only retained for participants authorized to study business employees.
 - Room commits wait for all active players' submissions for the same turn. The host still processes each player's personal turn separately; room performance for 10+ players must be benchmarked before making a capacity guarantee.
 

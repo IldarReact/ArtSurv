@@ -91,6 +91,21 @@ describe('business-turn-processor', () => {
     expect(result.updatedBusinesses[0].lastQuarterSummary).toBeDefined()
   })
 
+  it('settles and records existing business arrears', () => {
+    const biz = createMockBusiness('biz-arrears')
+    biz.arrears = 5_000
+    biz.walletBalance = 100_000
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+
+    const result = processBusinessTurn([biz], [mockSkill], 1, 2025)
+    const updatedBusiness = result.updatedBusinesses[0]
+
+    expect(updatedBusiness.arrears).toBe(0)
+    expect(updatedBusiness.lastQuarterSummary?.arrearsPaid).toBe(5_000)
+    expect(updatedBusiness.lastQuarterSummary?.arrearsAfter).toBe(0)
+    randomSpy.mockRestore()
+  })
+
   it('should handle opening state by progressing opening progress', () => {
     const biz = createMockBusiness('biz-opening', 'opening')
     if (biz.openingProgress) {

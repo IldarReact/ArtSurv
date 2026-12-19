@@ -25,7 +25,9 @@ export function canManageBusinessAction(
     (business.partnerId !== undefined && business.partnerId !== playerId)
 
   if (!hasOtherPlayerPartner || canMakeDirectChanges(business, playerId)) return true
-  if (!approvedProposalId || getPlayerShare(business, playerId) <= 0) return false
+  if (!approvedProposalId || getPlayerShare(business, playerId) !== MAJORITY_SHARE_THRESHOLD) {
+    return false
+  }
 
   return proposals.some(
     (proposal) =>
@@ -67,19 +69,14 @@ export function canProposeChanges(business: Business, playerId: string): boolean
  * Получает долю игрока в бизнесе
  */
 export function getPlayerShare(business: Business, playerId: string): number {
-  // Если это партнёрский бизнес с playerShare
-  if (business.playerShare !== undefined) {
-    return business.playerShare
-  }
-
-  // Ищем в списке партнёров
   const partners = Array.isArray(business.partners) ? business.partners : []
   const partner = partners.find((p) => p.id === playerId)
   if (partner) {
     return partner.share
   }
 
-  // Если партнёров нет, игрок владеет 100%
+  if (business.playerShare !== undefined) return business.playerShare
+
   if (partners.length === 0) {
     if (business.partnerId && business.partnerId !== playerId) {
       return MAJORITY_SHARE_THRESHOLD
@@ -95,8 +92,6 @@ export function getPlayerShare(business: Business, playerId: string): number {
  */
 export function getBusinessPartner(business: Business, playerId: string) {
   const partners = Array.isArray(business.partners) ? business.partners : []
-
-  // Ищем в списке партнёров (приоритет)
   const partner = partners.find((p) => {
     return p.id !== playerId && p.type === 'player'
   })

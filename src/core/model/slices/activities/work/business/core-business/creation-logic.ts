@@ -9,6 +9,7 @@ import { canManageBusinessAction } from '@/core/lib/business/partnership-permiss
 import type { Business } from '@/core/types'
 
 import type { GameStore } from '../../../../types'
+import { syncBusinessSnapshotsToPartners } from '../partnership/business-sync'
 
 export const handleOpenBusiness = (
   get: () => GameStore,
@@ -177,5 +178,22 @@ export const handleOpenBranch = (
     upfrontCost,
   })
 
+  const existingBusinessIds = new Set(state.player.businesses.map((item) => item.id))
   handleOpenBusiness(get, set, branch, branchCost)
+  if (approvedProposalId) return
+
+  const updatedState = get()
+  if (!updatedState.player) return
+
+  const newBranches = updatedState.player.businesses.filter(
+    (item) => !existingBusinessIds.has(item.id),
+  )
+  const branchNetworks = new Set(
+    newBranches.flatMap((item) => (item.networkId ? [item.networkId] : [])),
+  )
+  const businessesToSync = updatedState.player.businesses.filter(
+    (item) =>
+      !existingBusinessIds.has(item.id) || (item.networkId && branchNetworks.has(item.networkId)),
+  )
+  syncBusinessSnapshotsToPartners(businessesToSync, [sourceBusiness], updatedState.player.id)
 }

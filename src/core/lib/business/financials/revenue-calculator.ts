@@ -217,11 +217,7 @@ function calculateProduction(
   const { production } = BUSINESS_BALANCE
 
   let workersCount = business.employees.filter((e) => e.role === 'worker').length
-  if (business.sharedPartnerRoles) {
-    workersCount += business.sharedPartnerRoles.filter((partner) =>
-      partner.roles.includes('worker'),
-    ).length
-  } else if (business.playerRoles.operationalRole === 'worker') {
+  if (business.playerRoles.operationalRole === 'worker') {
     workersCount += 1
   }
 

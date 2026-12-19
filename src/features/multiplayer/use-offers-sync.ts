@@ -101,9 +101,7 @@ export function useOffersSync() {
     }
 
     const handleBusinessSync = (business: Business, targetPlayerId: string) => {
-      const myId = getMyConnectionId()
-
-      if (targetPlayerId === myId) {
+      if (targetPlayerId === player?.id) {
         addSharedBusiness(business)
 
         pushNotification({
@@ -156,13 +154,13 @@ export function useOffersSync() {
         case 'BUSINESS_CHANGE_REJECTED':
         case 'BUSINESS_UPDATED':
         case 'BUSINESS_UPDATE_REJECTED':
+        case 'JOB_OFFER_ACCEPTED':
         case 'DEAL_PROPOSED':
         case 'DEAL_ACCEPTANCE_REQUESTED':
         case 'DEAL_COMMITTED':
         case 'DEAL_REJECTED':
         case 'DEAL_CANCELLED':
         case 'DEAL_FAILED':
-        case 'JOB_OFFER_ACCEPTED':
         case 'PLAYER_TURN_SUBMITTED':
         case 'PLAYER_TURN_CANCELLED':
         case 'ROOM_TURN_COMMITTED':
